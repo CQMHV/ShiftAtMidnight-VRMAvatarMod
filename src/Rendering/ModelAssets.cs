@@ -13,10 +13,12 @@ internal sealed class ModelAssets : IDisposable
     private readonly List<Object> owned = new();
     private readonly List<(int Node, int[] Bones, Mesh Mesh, Material[] Materials)> groups = new();
     public readonly Part[] Parts;
+    public readonly SpringRig Springs;
 
     public ModelAssets(Model data)
     {
         Parts = data.Nodes;
+        Springs = data.Springs;
         try
         {
             var textures = data.Maps.Select(map => Own(MakeTexture(map))).ToArray();

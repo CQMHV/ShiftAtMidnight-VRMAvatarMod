@@ -85,6 +85,7 @@ namespace ShiftAtMidnight.AvatarMod.Models
     {
         public Details Info = new Details();
         public Part[] Nodes;
+        internal SpringRig Springs;
         public Map[] Maps;
         public Finish[] Materials;
         public Group[] Groups;

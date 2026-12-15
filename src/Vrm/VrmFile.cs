@@ -102,7 +102,7 @@ internal sealed partial class VrmReader : IDisposable
             Require(vrm.GetProperty("specVersion").GetString() == "1.0", "Expected VRMC_vrm 1.0");
             if (root.TryGetProperty("extensionsRequired", out var required))
                 foreach (var extension in required.EnumerateArray())
-                    Require(extension.GetString() is "VRMC_vrm" or "KHR_texture_transform" or "KHR_materials_unlit",
+                    Require(extension.GetString() is "VRMC_vrm" or "VRMC_springBone" or "KHR_texture_transform" or "KHR_materials_unlit",
                         "Unsupported required extension: " + extension.GetString());
             var buffers = root.GetProperty("buffers");
             Require(buffers.GetArrayLength() == 1 && !buffers[0].TryGetProperty("uri", out _), "External buffers are not accepted");
@@ -151,6 +151,7 @@ internal sealed partial class VrmReader : IDisposable
         if (meta.TryGetProperty("thumbnailImage", out var thumb))
             info.Portrait = Image(thumb.GetInt32(), true);
         ReadScene();
+        result.Springs = ReadSprings();
         ModelChecks.ValidateDetails(info);
         if (!geometry) return result;
 

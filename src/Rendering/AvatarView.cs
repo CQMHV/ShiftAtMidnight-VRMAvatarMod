@@ -17,6 +17,7 @@ internal sealed class AvatarView : IDisposable
     private readonly List<Limb> legs = new();
     private readonly Limb leftReach, rightReach;
     private readonly AnimatedHand leftHand, rightHand;
+    private readonly SpringPlayer springs;
     private readonly Animator armAnimator;
     private readonly Transform srcHip, dstHip;
     private readonly Transform sourceThigh, avatarThigh;
@@ -74,6 +75,8 @@ internal sealed class AvatarView : IDisposable
             float scale = rest[BoneSlot.Hips].m13 / hipHeight;
             if (!(scale > 0) || !float.IsFinite(scale)) throw new InvalidDataException("Place the root at ground level");
             anchor.transform.localScale = Vector3.one * scale;
+            if (model.Springs is { Segments.Length: > 0 } rig)
+                springs = new SpringPlayer(rig, nodes, MathF.Abs(anchor.transform.lossyScale.x));
 
             // Compute offsets from the game's bind pose, never the animation at the time of switching.
             // The target is traversed parent first, even when the source has an extra spine bone.
@@ -189,6 +192,7 @@ internal sealed class AvatarView : IDisposable
         leftHand.Apply();
         rightHand.Apply();
         foreach (var leg in legs) leg.Solve();
+        springs?.Animate(dstHip.position, Time.deltaTime, !hiding);
         if (localCamera && !reported) CheckMovement();
         if (hiding) return;
         // Capture the original flags at the point of suppression, including after a respawn.

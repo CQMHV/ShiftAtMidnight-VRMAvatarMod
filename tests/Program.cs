@@ -235,6 +235,22 @@ try
 
     if (args.Length > 1) throw new ArgumentException("Pass one VRM file");
     TestFixture(VrmFixture.Create());
+    var spring = new SpringSegment(1, 2, -1, .02f, 1, .5f, Vector3.Zero, Array.Empty<int>());
+    var tip = Vector3.UnitY;
+    Vector3 Step(SpringSegment segment, Vector3 prev, params SpringObstacle[] hits) =>
+        SpringSolver.Step(segment, Vector3.Zero, tip, 1, prev, tip, 1f / 60, 1f / 60, 1, hits);
+    Require(Step(spring, tip) == tip, "resting spring is stable");
+    Require(Step(spring, tip - Vector3.UnitX).X > 0, "spring inertia");
+    Require(Step(spring with { Drag = 1 }, tip - Vector3.UnitX) == tip, "full drag stops inertia");
+    Require(Step(spring with { Gravity = Vector3.UnitX }, tip).X > 0, "world gravity");
+    var contact = tip + Vector3.UnitX * .05f;
+    var sphere = new SpringObstacle(contact, contact, .1f);
+    var capsule = new SpringObstacle(contact - Vector3.UnitZ, contact + Vector3.UnitZ, .1f);
+    foreach (var hit in new[] { sphere, capsule })
+    {
+        var pushed = Step(spring with { Colliders = new[] { 0 } }, tip, hit);
+        Require(pushed.X < -.06f && MathF.Abs(pushed.Length() - 1) < 1e-5f, "spring contact and length");
+    }
     foreach (string path in args)
     {
         using var input = File.OpenRead(path);
@@ -253,6 +269,32 @@ try
                 Matrix4x4.CreateTranslation(p[0], p[1], p[2]);
             if (node.Parent >= 0) world[i] *= world[node.Parent];
             if (node.BoneSlot != BoneSlot.None) positions.Add(node.BoneSlot, world[i].Translation);
+        }
+        if (model.Springs is { } rig)
+        {
+            var obstacles = rig.Colliders.Select(c => new SpringObstacle(
+                Vector3.Transform(c.Offset, world[c.Node]), Vector3.Transform(c.Tail, world[c.Node]), c.Radius)).ToArray();
+            int simulated = 0;
+            foreach (var segment in rig.Segments)
+            {
+                var origin = world[segment.Head].Translation;
+                var current = world[segment.Tail].Translation;
+                var previous = current;
+                float span = Vector3.Distance(origin, current);
+                if (span < .00001f) continue;
+                var axis = (current - origin) / span;
+                for (int frame = 0; frame < 240; frame++)
+                {
+                    var head = origin + Vector3.UnitX * (.05f * MathF.Sin(frame * .1f));
+                    var next = SpringSolver.Step(segment, head, axis, span, previous, current, 1f / 60, 1f / 60, 1, obstacles);
+                    if (!(MathF.Abs(Vector3.Distance(head, next) - span) < .0001f))
+                        throw new Exception("Unstable external spring");
+                    previous = current;
+                    current = next;
+                }
+                simulated++;
+            }
+            Console.WriteLine($"SpringBone: {rig.Chains} chains, {simulated}/{rig.Segments.Length} segments x 240 frames, {obstacles.Length} colliders");
         }
         foreach (bool isLeft in new[] { true, false })
         {
@@ -321,7 +363,7 @@ try
     void CheckGlb(byte[] bytes)
     {
         int length = BitConverter.ToInt32(bytes, 12);
-        void Bad(Action<System.Text.Json.Nodes.JsonNode> change, string name)
+        Model Changed(Action<System.Text.Json.Nodes.JsonNode> change)
         {
             var json = System.Text.Json.Nodes.JsonNode.Parse(bytes.AsSpan(20, length));
             change(json);
@@ -336,8 +378,27 @@ try
             output.Write(bytes, 20 + length, bytes.Length - 20 - length);
             output.Position = 8;
             output.Write(BitConverter.GetBytes(checked((int)output.Length)));
-            Reject(() => VrmFile.Read(output, "studio.test"), name);
+            return VrmFile.Read(output, "studio.test");
         }
+        void Bad(Action<System.Text.Json.Nodes.JsonNode> change, string name) => Reject(() => Changed(change), name);
+        void AddSpring(System.Text.Json.Nodes.JsonNode j)
+        {
+            j["extensions"]["VRMC_springBone"] = System.Text.Json.Nodes.JsonNode.Parse("""
+                {"specVersion":"1.0",
+                 "colliders":[{"node":0,"shape":{"capsule":{"offset":[1,0,0],"tail":[2,0,0],"radius":0.2}}}],
+                 "colliderGroups":[{"colliders":[0]}],
+                 "springs":[{"center":0,"joints":[{"node":16},{"node":18}],"colliderGroups":[0]}]}
+                """);
+        }
+        Require(Changed(_ => { }).Springs == null, "no springs without extension");
+        var rig = Changed(AddSpring).Springs;
+        var segment = rig.Segments.Single();
+        Require(segment.Center == 1 && segment.Drag == .5f && segment.Stiffness == 1 &&
+            segment.Colliders.Single() == 0 && segment.Head < segment.Tail, "center, defaults and indirect ancestry");
+        Require(rig.Colliders[0].Offset.X == -1 && rig.Colliders[0].Tail.X == -2, "spring coordinates mirror X");
+        Bad(j => { AddSpring(j); j["extensions"]["VRMC_springBone"]["colliderGroups"][0]["colliders"][0] = 3; }, "invalid collider");
+        Bad(j => { AddSpring(j); j["extensions"]["VRMC_springBone"]["springs"][0]["joints"][1]["node"] = 19; }, "unrelated spring bones");
+        Bad(j => { AddSpring(j); j["extensions"]["VRMC_springBone"]["springs"][0]["joints"][0]["dragForce"] = 2; }, "invalid drag");
         Bad(j => j["extensions"]["VRMC_vrm"]["specVersion"] = "0.0", "non-1.0");
         Bad(j => j["buffers"][0]["uri"] = "external.bin", "external buffer");
         Bad(j => j["images"][0]["uri"] = "external.png", "external image");
