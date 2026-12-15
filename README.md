@@ -4,7 +4,7 @@
 
 A client-side avatar mod for **Shift At Midnight** on Windows x64. Choose a local VRM 1.0 model with **F8**. Teammates with the mod see their local copy of the same model ID. Each player controls their own fallback choices.
 
-**Preview status.** The loader has rendered a skinned VRM in the game’s main menu. Selection, character binding and fallback behavior have been tested in an offline IL2CPP fixture. A live multiplayer test is still pending. The renderer uses URP/Lit. It does not reproduce full MToon lighting, dynamic expressions, gaze, constraints or spring bone motion.
+**Testing and limitations.** The loader has rendered a skinned VRM in the game’s main menu. Selection, character binding and fallback behavior have been tested in an offline IL2CPP fixture. A live multiplayer test is still pending. The renderer uses URP/Lit. It does not reproduce full MToon lighting, dynamic expressions, gaze, constraints or spring bone motion.
 
 ## Play
 

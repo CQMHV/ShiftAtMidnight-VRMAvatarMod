@@ -34,10 +34,10 @@ Models/
 
 若多个文件共用一个本地 ID，冲突文件都无法选择。修正后点击“重新扫描”。两台电脑上相同的自定义 ID 只代表双方约定，模组不会比较内容或传输模型。请避免在 ID 中包含个人信息。
 
-## Preview limits / 预览版支持范围
+## Model limits / 模型支持范围
 
 The loader reads the binary glTF container and VRMC_vrm 1.0 humanoid mapping. Use triangle lists, normals, embedded PNG/JPEG textures, the first UV set and at most four influences per vertex. It reads the base color and alpha settings, including those of MToon materials, and renders them using the game's URP/Lit shader.
 
-Use a trusted local model. External resources, compressed geometry, sparse base geometry, rotated texture transforms and additional UV sets are outside this preview. Dynamic morph targets, special MToon effects and spring physics are not evaluated. A thumbnail alone does not guarantee the body can be loaded.
+Use a trusted local model. External resources, compressed geometry, sparse base geometry, rotated texture transforms and additional UV sets are unsupported. Dynamic morph targets, special MToon effects and spring physics are not evaluated. A thumbnail alone does not guarantee the body can be loaded.
 
 加载器读取 VRM 1.0 的人形骨骼映射。推荐使用三角形列表、法线、内嵌 PNG 或 JPEG 贴图、第一组 UV，每顶点最多四个骨骼权重。模型主色、主贴图、透明和双面设置由游戏的 URP/Lit 渲染。只使用可信模型。暂不支持外部资源、压缩网格、稀疏基础几何、旋转纹理变换、额外 UV 通道、动态形态、MToon 特效或弹簧骨骼。能看到缩略图只表示元数据可读。
