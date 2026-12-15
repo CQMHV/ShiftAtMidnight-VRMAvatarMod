@@ -5,12 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-16
+
 ### Added
 
+- Press **F5** during gameplay to cycle between first-person, rear and front views. Scroll to zoom, hold Alt to orbit, or open **F8 → Camera** to adjust the position and remember the view across sessions.
+- Third-person views now show walking, running, crouching and airborne poses. Equipped items stay visible with a custom avatar.
 - VRM 1.0 SpringBone simulates avatar hair, tails and accessories locally using the springs, spheres and capsules embedded in each model.
 - VRM hands automatically align to the wrists and blend between relaxed, one-handed and two-handed poses using the avatar's finger bones. No animation files are needed.
 
-- Press **F5** during gameplay to cycle between first-person, rear and front views. Use the mouse wheel to zoom, hold Alt to orbit, or open **F8 → Camera** to adjust the position and remember the view across sessions.
+Download **ShiftAtMidnight-AvatarMod-1.0.0-win-x64.zip** for Windows x64. You need BepInEx 6 IL2CPP and your own VRM 1.0 model. Back up your Models folder before upgrading. See the [installation guide](https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/blob/v1.0.0/README.md#play) and [compatibility notes](https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/blob/v1.0.0/docs/Compatibility.md).
 
 ## [0.2.0] - 2026-12-16
 
@@ -36,6 +40,7 @@ This release has not been tested in game. See the [installation guide](https://g
 - Share model IDs through the Steam lobby. Teammates with the mod use their own local copies of matching avatars. Sharing is enabled by default and can be turned off. Model files stay on your device.
 - Set a global fallback avatar and override it for individual teammates whose models are missing locally. Preferences are saved on your device.
 
-[Unreleased]: https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/compare/v0.2.0...main
+[Unreleased]: https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/compare/v1.0.0...main
+[1.0.0]: https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/compare/v0.2.0...v1.0.0
 [0.2.0]: https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/releases/tag/v0.1.0

@@ -4,7 +4,7 @@
 
 A client-side avatar mod for **Shift At Midnight** on Windows x64. Choose a local VRM 1.0 model with **F8**. Teammates with the mod see their local copy of the same model ID. Each player controls their own fallback choices.
 
-**Testing and limitations.** The loader has rendered a skinned VRM in the game’s main menu. Selection, character binding and fallback behavior have been tested in an offline IL2CPP fixture. A live multiplayer test is still pending. The renderer uses URP/Lit. It does not reproduce full MToon lighting, dynamic expressions, gaze, constraints or spring bone motion.
+**Testing and limitations.** Third-person movement, hand poses and SpringBone motion were playtested in preview builds. Live multiplayer verification of 1.0.0 is pending. The renderer uses URP/Lit and does not reproduce full MToon lighting, dynamic expressions, gaze or node constraints.
 
 ## Game versions
 
@@ -17,7 +17,7 @@ Use one Windows x64 package across game versions. Unlisted versions can load but
 3. Put a trusted, self-contained `.vrm` file in the adjacent `Models/` directory. No avatar is included.
 4. Open **F8 → My model**, choose a model and click **Wear this model**. Select **Refresh** after changing files.
 
-In the development build, close the menu during a shift and press **F5** to cycle through rear, front and first-person views. Scroll to zoom or hold **Alt** and move the mouse to orbit. Open **F8 → Camera** to adjust the camera position and enable **Remember view** across sessions.
+Close the menu during a shift and press **F5** to cycle through rear, front and first-person views. Scroll to zoom or hold **Alt** and move the mouse to orbit. Open **F8 → Camera** to adjust the camera position and enable **Remember view** across sessions.
 
 The default ID is derived from the file contents. For a custom ID, put one model and an [optional avatar.json](docs/Models.md) in a dedicated subdirectory. Neither Unity nor an authoring SDK is required to play.
 
