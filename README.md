@@ -1,6 +1,6 @@
 # Shift At Midnight Avatar Mod
 
-[简体中文](README.zh-CN.md) · [Model format](docs/Models.md) · [Player guide](docs/Play.txt)
+[简体中文](README.zh-CN.md) · [Model format](docs/Models.md) · [Player guide](docs/Play.txt) · [Changelog](CHANGELOG.md)
 
 A client-side avatar mod for **Shift At Midnight** on Windows x64. Choose a local VRM 1.0 model with **F8**. Teammates with the mod see their local copy of the same model ID. Each player controls their own fallback choices.
 

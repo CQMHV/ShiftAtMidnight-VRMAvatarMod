@@ -1,6 +1,6 @@
 # Shift At Midnight Avatar Mod
 
-[English](README.md) · [模型文件规范](docs/Models.md) · [游玩说明](docs/Play.txt)
+[English](README.md) · [模型文件规范](docs/Models.md) · [游玩说明](docs/Play.txt) · [更新日志](CHANGELOG.md)
 
 这是《Shift At Midnight》Windows x64 专用换装模组。按 **F8** 选择自己的 VRM 1.0 模型，也可以为缺少模型的队友设置本地回退外观。
 
