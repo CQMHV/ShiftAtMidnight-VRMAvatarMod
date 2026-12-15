@@ -6,6 +6,10 @@ A client-side avatar mod for **Shift At Midnight** on Windows x64. Choose a loca
 
 **Testing and limitations.** The loader has rendered a skinned VRM in the game’s main menu. Selection, character binding and fallback behavior have been tested in an offline IL2CPP fixture. A live multiplayer test is still pending. The renderer uses URP/Lit. It does not reproduce full MToon lighting, dynamic expressions, gaze, constraints or spring bone motion.
 
+## Game versions
+
+Use one Windows x64 package across game versions. Unlisted versions can load but may have untested features. See [compatibility and test results](docs/Compatibility.md) or [report a working or broken build](https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/issues/new?template=compatibility.yml).
+
 ## Play
 
 1. Start with a working BepInEx 6 IL2CPP installation. Close the game and move any previous avatar test plug-in outside `BepInEx/plugins`.

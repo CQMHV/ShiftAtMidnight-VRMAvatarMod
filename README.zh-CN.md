@@ -6,6 +6,12 @@
 
 **验证情况与已知限制。** 加载器已在游戏主菜单中验证过蒙皮渲染和弯肘。选模、角色跟随和回退经过离线 IL2CPP 模拟测试，尚未完成真实多人联机验证。游戏端沿用 URP/Lit，未实现完整 MToon 光照及描边、动态表情、视线、约束和头发物理。
 
+## 游戏版本
+
+不同游戏版本共用一个 Windows x64 游玩包。模组不会因版本号未知而拒绝加载，未验证的版本仍可能有功能异常。请查看[兼容性与实测记录](docs/Compatibility.md)，也可以[反馈成功或失败的测试结果](https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/issues/new?template=compatibility.yml)。
+
+反馈时请注明游戏菜单中的版本、模组版本和实测项目。新版模组会在 `BepInEx/LogOutput.log` 中输出 `[Compatibility]` 版本信息。提交前请删除账号、玩家名、模型 ID 和个人路径，不要上传完整日志、模型或游戏文件。
+
 ## 安装和选模
 
 1. 先确认游戏的 BepInEx 6 IL2CPP 可以正常工作。关闭游戏。如果装过其他测试版，请将其整个模组目录移出 `BepInEx/plugins`，保留自己的模型。

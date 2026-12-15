@@ -1,0 +1,57 @@
+name: Game compatibility report
+description: Report a working build, a partial result or a failure after an update.
+title: "[Compatibility] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reports are public. Do not attach game files, avatars, preferences or full logs.
+        Remove account IDs, lobby IDs, player names, model IDs and personal paths.
+  - type: input
+    id: game
+    attributes:
+      label: Game version and platform
+      description: Use the version shown in the game. Include the build number if known.
+      placeholder: "1.1.4, Steam, Windows x64"
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: AvatarMod, Unity and BepInEx versions
+      description: Copy the [Compatibility] startup line from BepInEx/LogOutput.log or enter the versions you know. Include the commit for local builds.
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Works in the scenarios tested
+        - Partially working
+        - Cannot use the mod
+    validations:
+      required: true
+  - type: checkboxes
+    id: tested
+    attributes:
+      label: What did you try?
+      options:
+        - label: Startup and F8 menu
+        - label: VRM scan and selection
+        - label: Third-person appearance, motion and restoring the original
+        - label: Lobby sharing and teammate appearance
+        - label: Missing model and fallback choices
+  - type: textarea
+    id: details
+    attributes:
+      label: Steps and observations
+      description: Describe what worked or failed. For multiplayer include host or guest, whether both players have the mod and matching models, and the sharing settings.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Relevant log excerpt
+      description: Paste only the first relevant error and nearby lines after removing private information.
+      render: text
