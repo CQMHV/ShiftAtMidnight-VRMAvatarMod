@@ -14,7 +14,10 @@ internal sealed class AvatarView : IDisposable
     private readonly HashSet<int> replaced = new();
     private readonly List<(Transform From, Transform To, Quaternion Offset)> links = new();
     private readonly List<Arm> arms = new();
-    private readonly List<Leg> legs = new();
+    private readonly List<Limb> legs = new();
+    private readonly Limb leftReach, rightReach;
+    private readonly AnimatedHand leftHand, rightHand;
+    private readonly Animator armAnimator;
     private readonly Transform srcHip, dstHip;
     private readonly Transform sourceThigh, avatarThigh;
     private Vector3 sampleOrigin;
@@ -79,15 +82,21 @@ internal sealed class AvatarView : IDisposable
             {
                 aim.Add(a, b);
                 aim.Add(b, c);
-                // Foot placement follows the floor. Preserve the animated elbow bend instead
-                // of folding a longer arm to reach a different skeleton's wrist position.
                 if (c is BoneSlot.LeftFoot or BoneSlot.RightFoot)
-                    legs.Add(new Leg(target[a], target[b], target[c], driven[c]));
+                    legs.Add(new Limb(target[a], target[b], target[c], driven[c]));
             }
             Chain(BoneSlot.LeftArm, BoneSlot.LeftForeArm, BoneSlot.LeftHand);
             Chain(BoneSlot.RightArm, BoneSlot.RightForeArm, BoneSlot.RightHand);
             Chain(BoneSlot.LeftUpLeg, BoneSlot.LeftLeg, BoneSlot.LeftFoot);
             Chain(BoneSlot.RightUpLeg, BoneSlot.RightLeg, BoneSlot.RightFoot);
+            armAnimator = owner.armsAnim;
+            leftHand = new AnimatedHand(body, target, rest, true);
+            rightHand = new AnimatedHand(body, target, rest, false);
+            Plugin.Logger.LogInfo($"Procedural finger joints: left={leftHand.Count}, right={rightHand.Count}");
+            leftReach = new Limb(target[BoneSlot.LeftArm], target[BoneSlot.LeftForeArm],
+                target[BoneSlot.LeftHand], driven[BoneSlot.LeftHand]);
+            rightReach = new Limb(target[BoneSlot.RightArm], target[BoneSlot.RightForeArm],
+                target[BoneSlot.RightHand], driven[BoneSlot.RightHand]);
             // A narrow shoulder span puts hanging sleeves inside the torso. Recover the
             // missing half-span at the elbow, using the rig dimensions in body space.
             var left = target[BoneSlot.LeftArm];
@@ -111,6 +120,8 @@ internal sealed class AvatarView : IDisposable
                 if (!driven.ContainsKey(slot)) continue;
                 var to = nodes[i];
                 var neutral = Quaternion.Inverse(body.rotation) * to.rotation;
+                if (slot == BoneSlot.LeftHand) neutral = leftHand.Calibration * neutral;
+                if (slot == BoneSlot.RightHand) neutral = rightHand.Calibration * neutral;
                 if (aim.TryGetValue(slot, out var child))
                 {
                     var a = rest[slot];
@@ -168,6 +179,15 @@ internal sealed class AvatarView : IDisposable
         foreach (var link in links) link.To.rotation = link.From.rotation * link.Offset;
         dstHip.position = srcHip.position;
         foreach (var arm in arms) arm.Adjust();
+        // Items stay on the game's skeleton. Only reach for the original wrists
+        // during a hold. A free arm should retain its animated elbow bend.
+        bool active = armAnimator && armAnimator.isActiveAndEnabled;
+        var held = HandPose.Held(active && armAnimator.GetBool("HoldingSingle"),
+            active && armAnimator.GetBool("HoldingDouble"));
+        leftReach.Solve(leftHand.Advance(held.Left));
+        rightReach.Solve(rightHand.Advance(held.Right));
+        leftHand.Apply();
+        rightHand.Apply();
         foreach (var leg in legs) leg.Solve();
         if (localCamera && !reported) CheckMovement();
         if (hiding) return;
@@ -237,14 +257,15 @@ internal sealed class AvatarView : IDisposable
         }
     }
 
-    private readonly struct Leg(Transform start, Transform middle, Transform end, Transform goal)
+    private readonly struct Limb(Transform start, Transform middle, Transform end, Transform goal)
     {
-        public void Solve()
+        public void Solve(float weight = 1f)
         {
+            if (weight < .001f) return;
             var a = start.position;
             var ab = middle.position - a;
             var bc = end.position - middle.position;
-            var desired = goal.position - a;
+            var desired = Vector3.Lerp(end.position, goal.position, weight) - a;
             float len = desired.magnitude;
             float upper = ab.magnitude, lower = bc.magnitude;
             if (len < 0.0001f || upper < 0.0001f || lower < 0.0001f) return;

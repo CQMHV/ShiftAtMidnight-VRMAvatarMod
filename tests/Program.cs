@@ -3,6 +3,7 @@ using ShiftAtMidnight.AvatarMod;
 using ShiftAtMidnight.AvatarMod.Models;
 using ShiftAtMidnight.AvatarMod.Networking;
 using ShiftAtMidnight.AvatarMod.Vrm;
+using System.Numerics;
 
 var directory = Path.Combine(Path.GetTempPath(), "ShiftAtMidnight.AvatarMod.Tests-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(directory);
@@ -70,6 +71,31 @@ try
     prefs.Save(settings);
     var loaded = Selections.Load(settings, false);
     Require(loaded.Mine == modelId && loaded.Players[3] == "" && loaded.Language == "zh", "preferences survive atomic replace");
+    Require(HandPose.Held(false, false) == (false, false), "empty hands");
+    Require(HandPose.Held(true, false) == (false, true), "right hand holds one item");
+    Require(HandPose.Held(false, true) == (true, true), "two-handed hold");
+    float half = HandPose.Blend(0, true, .05f);
+    Require(half is > 0 and < 1 && HandPose.Blend(half, false, .05f) < half, "smooth grip and release");
+    Require(MathF.Abs(HandPose.Blend(half, true, .05f) - HandPose.Blend(0, true, .1f)) < .00001f,
+        "frame rate independent grip");
+    foreach (bool left in new[] { false, true })
+    {
+        var hand = left ? BoneSlot.LeftHand : BoneSlot.RightHand;
+        var index = left ? BoneSlot.LeftHandIndex1 : BoneSlot.RightHandIndex1;
+        var pinky = left ? BoneSlot.LeftHandPinky1 : BoneSlot.RightHandPinky1;
+        var points = new Dictionary<BoneSlot, Vector3> { [hand] = Vector3.Zero };
+        Require(new HandPose(points, left).Fingers.Count == 0, "hand without optional fingers");
+        var direction = (left ? -1 : 1) * Vector3.UnitX;
+        points[index] = direction + .3f * Vector3.UnitZ;
+        points[pinky] = direction - .3f * Vector3.UnitZ;
+        var pose = new HandPose(points, left);
+        Require(pose.Fingers.Count == 2 && pose.Palm.Y < -.99f, "mirrored palm normal");
+        foreach (var finger in pose.Fingers)
+        {
+            var rotation = Quaternion.CreateFromAxisAngle(finger.Axis, finger.Closed * MathF.PI / 180f);
+            Require(Vector3.Transform(direction, rotation).Y < -.7f, "finger bends into palm");
+        }
+    }
     Require(Locomotion.FromMovement(.02f, 3, 6, false) == default, "ignore idle drift");
     Require(Locomotion.FromMovement(3, 3, 6, false) == new Locomotion(true, false, false, false), "walking only");
     Require(Locomotion.FromMovement(6, 3, 6, false) == new Locomotion(false, true, false, false), "running only");
@@ -216,6 +242,25 @@ try
         Require(model.Groups.Length > 0 && model.Info.Triangles > 0, "external model geometry");
         Require(model.Groups.Any(g => g.Bones.Length > 0 && g.Weights.Length > 0), "external model skin");
         Require(VrmFile.ReadDetails(input).Id == model.Info.Id, "external model identity");
+        var world = new Matrix4x4[model.Nodes.Length];
+        var positions = new Dictionary<BoneSlot, Vector3>();
+        for (int i = 0; i < model.Nodes.Length; i++)
+        {
+            var node = model.Nodes[i];
+            var p = node.Pose;
+            world[i] = Matrix4x4.CreateScale(p[7], p[8], p[9]) *
+                Matrix4x4.CreateFromQuaternion(new Quaternion(p[3], p[4], p[5], p[6])) *
+                Matrix4x4.CreateTranslation(p[0], p[1], p[2]);
+            if (node.Parent >= 0) world[i] *= world[node.Parent];
+            if (node.BoneSlot != BoneSlot.None) positions.Add(node.BoneSlot, world[i].Translation);
+        }
+        foreach (bool isLeft in new[] { true, false })
+        {
+            var pose = new HandPose(positions, isLeft);
+            Require(pose.Fingers.All(f => MathF.Abs(f.Axis.Length() - 1) < .001f && f.Closed > f.Relaxed),
+                "valid procedural bend axes and angles");
+            Console.WriteLine($"Left={isLeft} joints={pose.Fingers.Count} forward={pose.Forward} palm={pose.Palm}");
+        }
         Console.WriteLine($"{Path.GetFileName(path)} · {model.Info.Name} · {model.Groups.Length} meshes · "
             + $"{model.Groups.Sum(g => g.Vertices.Length / 3)} vertices · {model.Info.Triangles} triangles · "
             + $"{model.Info.Draws} draws · {model.Maps.Length} textures · {model.Info.Id}");
