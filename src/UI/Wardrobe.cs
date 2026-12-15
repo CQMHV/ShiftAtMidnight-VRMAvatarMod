@@ -62,6 +62,8 @@ internal sealed class Wardrobe(Session session) : IDisposable
             layout.Add(session.Library);
             layout.Add(session.Scanning);
             layout.Add(session.Sync.Connected);
+            layout.Add(session.LobbyDisabled);
+            layout.Add(session.PlayersDisabled);
             layout.Add(session.Unresolved);
             layout.Add(session.LastError);
             foreach (var p in session.Peers) { layout.Add(p.Id); layout.Add(p.Label); layout.Add(p.Announced); layout.Add(p.Shown); }
@@ -184,8 +186,15 @@ internal sealed class Wardrobe(Session session) : IDisposable
         if (session.Unresolved > 0)
             footer = L("Unmatched players use the global fallback, then the game original. Check mod versions and sharing.",
                 "未匹配的队友先用全局回退，再用原版。请确认双方版本一致并开启同步。");
-        bool error = session.LastError.Length > 0 || session.Library.Issues.Count > 0;
-        if (session.LastError.Length > 0) footer = session.LastError;
+        bool error = session.LastError.Length > 0 || session.Library.Issues.Count > 0 ||
+            session.LobbyDisabled || session.PlayersDisabled;
+        if (session.PlayersDisabled)
+            footer = L("Player binding unavailable. Check BepInEx/LogOutput.log before restarting.",
+                "角色绑定不可用。请在重启前查看 BepInEx/LogOutput.log。");
+        else if (session.LobbyDisabled)
+            footer = L("Lobby sync unavailable. Local models still work. Check BepInEx/LogOutput.log.",
+                "大厅同步不可用，仍可使用本地模型。请查看 BepInEx/LogOutput.log。");
+        else if (session.LastError.Length > 0) footer = session.LastError;
         else if (session.Library.Conflicts.Count > 0)
             footer = L("Duplicate ID · Keep one file and refresh · ", "ID 冲突，请只保留一份文件后重新扫描 · ") + session.Library.Conflicts[0];
         else if (session.Library.Issues.Count > 0) footer = session.Library.Issues[0];

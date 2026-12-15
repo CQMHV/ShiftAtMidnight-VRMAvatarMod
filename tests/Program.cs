@@ -24,6 +24,23 @@ try
 {
     Require(ModInfo.PreferencesFile == "shiftatmidnight.avatarmod.json", "preferences file");
     Require(ModInfo.LobbyKey == "shiftatmidnight.avatarmod.model", "lobby key");
+    var versions = Compatibility.Describe("2.0.0", () => "99.4.1", () => "6000.0.69f1", () => "6.0.0-be.788");
+    Require(versions == "[Compatibility] Mod=2.0.0 Game=99.4.1 Unity=6000.0.69f1 BepInEx=6.0.0-be.788",
+        "unlisted games retain their reported version");
+    var unknown = Compatibility.Describe("2.0.0", () => throw new MissingMethodException(), () => "6.1", () => null);
+    Require(unknown == "[Compatibility] Mod=2.0.0 Game=unknown Unity=6.1 BepInEx=unknown",
+        "failed version probes stay independent");
+    Require(Compatibility.Describe("1", () => "1\n2", () => "", () => "6").Contains("Game=unknown Unity=unknown"),
+        "diagnostics stay on one line");
+    var transient = new FeatureGuard();
+    int attempts = 0;
+    transient.Run(() => throw new TimeoutException(), _ => attempts++);
+    transient.Run(() => attempts++, _ => throw new Exception("unexpected retry failure"));
+    Require(attempts == 2 && !transient.Disabled, "retry after transient failure");
+    Require(!FeatureGuard.MissingBinding(new InvalidDataException("Missing PlayerJumpsuit")),
+        "a single bad skeleton does not disable other players");
+    Require(FeatureGuard.MissingBinding(new MissingMethodException()) &&
+        FeatureGuard.MissingBinding(new TypeLoadException()), "recognize incompatible managed bindings");
     string modelId = "studio.test";
     bool LocalOnly(string id) => id == modelId;
     foreach (var value in new[] { "a.b", "1.v-2", "org.studio.night-clerk", "a." + new string('b', 94) })
@@ -92,6 +109,17 @@ try
     prefs.Share = true;
     sync.Tick(room, prefs, LocalOnly, 9);
     Require(sync.Remote[5] == other && room.Writes.Last() == "0:" + modelId, "new lobby");
+    var lobbyGuard = new FeatureGuard();
+    var playerGuard = new FeatureGuard();
+    int failures = 0, renders = 0;
+    lobbyGuard.Run(() => throw new TypeInitializationException("SteamRoom", new MissingFieldException()),
+        _ => { sync.Leave(); failures++; });
+    lobbyGuard.Run(() => sync.Tick(room, prefs, LocalOnly, 10), _ => failures++);
+    playerGuard.Run(() => renders++, _ => throw new Exception("unrelated feature failed"));
+    Require(lobbyGuard.Disabled && failures == 1 && !sync.Connected && !sync.TryMember(4, out _),
+        "missing lobby API clears mappings and stops polling");
+    Require(renders == 1 && !playerGuard.Disabled, "lobby failure leaves player updates available");
+    sync.Tick(room, prefs, LocalOnly, 10);
     sync.Tick(null, prefs, LocalOnly, 10);
     Require(!sync.Connected && sync.Remote.Count == 0, "scene disconnect clears peers");
     // Two independent clients see the same lobby values but keep separate local libraries and choices.

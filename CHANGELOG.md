@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The startup log reports AvatarMod, game, Unity and BepInEx versions for compatibility reports.
+
+### Changed
+
+- A missing lobby API stops lobby polling until restart while local avatar updates continue. The F8 menu reports disabled lobby sync or player binding.
+
 ## [0.1.0] - 2026-12-15
 
 ### Added

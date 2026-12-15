@@ -23,6 +23,10 @@ internal sealed class Session : IDisposable
     public Catalog Library { get; private set; } = new();
     public List<Peer> Peers { get; private set; } = new();
     public Sync Sync { get; } = new();
+    private readonly FeatureGuard lobby = new();
+    private readonly FeatureGuard players = new();
+    public bool LobbyDisabled => lobby.Disabled;
+    public bool PlayersDisabled => players.Disabled;
     public bool Scanning => scan != null;
     public int Unresolved { get; private set; }
     private readonly Dictionary<int, string> bindingErrors = new();
@@ -50,7 +54,8 @@ internal sealed class Session : IDisposable
             Prefs = new Selections { Language = zh ? "zh" : "en" };
             Report("Preferences could not be loaded. Original file preserved.", e);
         }
-        wardrobe = new UI.Wardrobe(this);
+        try { wardrobe = new UI.Wardrobe(this); }
+        catch (Exception e) { Report("Wardrobe initialization", e); }
         Refresh();
     }
 
@@ -80,8 +85,7 @@ internal sealed class Session : IDisposable
         catch (Exception e)
         {
             Report("Wardrobe", e);
-            wardrobe?.Dispose();
-            wardrobe = null;
+            CloseWardrobe();
         }
         if (scan is { IsCompleted: true })
         {
@@ -103,25 +107,31 @@ internal sealed class Session : IDisposable
         if (Now >= next || reading.Values.Any(x => x.IsCompleted))
         {
             next = Now + 0.65;
-            try { Reconcile(); }
-            catch (Exception e)
-            {
-                ClearViews();
-                Report("Player update", e);
-            }
+            lobby.Run(UpdateLobby, LobbyFailed);
+            players.Run(Reconcile, PlayersFailed);
         }
     }
 
     private bool Available(string modelId) => Library.Has(modelId) && !Failed.Contains(modelId);
 
+    // Keep Steam-specific references outside player discovery and its caller.
+    private void UpdateLobby() => Sync.Tick(SteamRoom.Current(), Prefs, Available, Now);
+
+    private void LobbyFailed(Exception error)
+    {
+        Sync.Leave();
+        Report(LobbyDisabled ? "[Compatibility] Lobby sync disabled until restart" : "Lobby unavailable", error);
+    }
+
+    private void PlayersFailed(Exception error)
+    {
+        Report(PlayersDisabled ? "[Compatibility] Player binding disabled until restart" : "Player update", error);
+        ClearViews();
+        DiscardReads();
+    }
+
     private void Reconcile()
     {
-        try { Sync.Tick(SteamRoom.Current(), Prefs, Available, Now); }
-        catch (Exception e)
-        {
-            Sync.Leave();
-            Report("Lobby unavailable", e);
-        }
         var needed = new HashSet<string>();
         var keep = new HashSet<int>();
         var peers = new List<Peer>();
@@ -178,7 +188,7 @@ internal sealed class Session : IDisposable
                 keep.Add(id);
                 Plugin.Logger.LogInfo("Applied local model " + wanted);
             }
-            catch (Exception e) { Report("Avatar binding", e); }
+            catch (Exception e) when (!FeatureGuard.MissingBinding(e)) { Report("Avatar binding", e); }
         }
         foreach (var id in bindingErrors.Keys.Where(k => !live.Contains(k)).ToArray()) bindingErrors.Remove(id);
         if (Peers.Count != peers.Count || lastUnmatched != Unresolved)
@@ -255,7 +265,11 @@ internal sealed class Session : IDisposable
     private void ClearViews()
     {
         foreach (int id in views.Keys.ToArray()) Remove(id);
-        foreach (var asset in assets.Values) asset.Dispose();
+        foreach (var asset in assets.Values)
+        {
+            try { asset.Dispose(); }
+            catch (Exception e) { Report("Release model", e); }
+        }
         assets.Clear();
         Peers.Clear();
         bindingErrors.Clear();
@@ -270,9 +284,17 @@ internal sealed class Session : IDisposable
         reading.Clear();
     }
 
+    private void CloseWardrobe()
+    {
+        var closing = wardrobe;
+        wardrobe = null;
+        try { closing?.Dispose(); }
+        catch (Exception e) { Report("Restore wardrobe", e); }
+    }
+
     public void Dispose()
     {
-        wardrobe?.Dispose();
+        CloseWardrobe();
         DiscardReads();
         ClearViews();
         Sync.Leave();

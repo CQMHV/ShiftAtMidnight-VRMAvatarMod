@@ -2,6 +2,7 @@
 using BepInEx;
 using BepInEx.Unity.IL2CPP;
 using BepInEx.Logging;
+using System.Reflection;
 using UnityEngine;
 
 namespace ShiftAtMidnight.AvatarMod;
@@ -18,9 +19,17 @@ public sealed class Plugin : BasePlugin
     public override void Load()
     {
         Logger = Log;
+        Log.LogInfo(Compatibility.Describe(ModInfo.Version, () => UnityVersionField("version"),
+            () => UnityVersionField("unityVersion"),
+            () => typeof(Paths).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+                ?? typeof(Paths).Assembly.GetName().Version?.ToString()));
         driver = AddComponent<Driver>();
-        Log.LogInfo($"{ModInfo.Title} ready. F8 opens the wardrobe. Models: {Models}");
+        Log.LogInfo($"{ModInfo.Title} ready. F8 opens the wardrobe.");
     }
+
+    // A stripped Unity build may omit either getter. Probe only during startup.
+    private static string UnityVersionField(string name) =>
+        typeof(UnityEngine.Application).GetProperty(name, BindingFlags.Public | BindingFlags.Static)?.GetValue(null) as string;
 
     public override bool Unload()
     {
