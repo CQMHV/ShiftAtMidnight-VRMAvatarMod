@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A dedicated Thunderstore package declares the BepInEx 6 IL2CPP dependency for mod managers.
 - Press **F5** during gameplay to cycle between first-person, rear and front views. Scroll to zoom, hold Alt to orbit, or open **F8 → Camera** to adjust the position and remember the view across sessions.
 - Third-person views now show walking, running, crouching and airborne poses. Equipped items stay visible with a custom avatar.
 - VRM 1.0 SpringBone simulates avatar hair, tails and accessories locally using the springs, spheres and capsules embedded in each model.

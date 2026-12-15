@@ -69,41 +69,12 @@ $dll = Join-Path $Artifacts "bin/ShiftAtMidnight.VRMAvatarMod/release/ShiftAtMid
 Write-Output $dll
 if (!$Package) { return }
 
-# Only these player files go into the archive.
-function Write-ModArchive([string]$Path, [System.Collections.IDictionary]$Entries) {
-    $buffer = [IO.MemoryStream]::new()
-    try {
-        $zip = [IO.Compression.ZipArchive]::new($buffer, [IO.Compression.ZipArchiveMode]::Create, $true)
-        try {
-            foreach ($entry in $Entries.GetEnumerator()) {
-                if ($null -eq $entry.Value) {
-                    $null = $zip.CreateEntry($entry.Key)
-                } else {
-                    $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $entry.Value, $entry.Key)
-                }
-            }
-        } finally { $zip.Dispose() }
-        [IO.File]::WriteAllBytes($Path, $buffer.ToArray())
-    } finally { $buffer.Dispose() }
-    Write-Output $Path
-}
-
-$name = "ShiftAtMidnight-VRMAvatarMod"
 $out = Join-Path $Artifacts "packages"
-$null = [IO.Directory]::CreateDirectory($out)
-$plugin = "BepInEx/plugins/$name"
-$player = [ordered]@{
-    "$plugin/ShiftAtMidnight.VRMAvatarMod.dll" = $dll
-    "$name/Models/" = $null
-    "$plugin/LICENSE" = Join-Path $PSScriptRoot "LICENSE"
-    "README.txt" = Join-Path $PSScriptRoot "docs/Play.txt"
-}
-$archive = Join-Path $out "$name-$version-win-x64.zip"
-Write-ModArchive $archive $player
-$hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+$packages = & "$PSScriptRoot/Write-Packages.ps1" -Dll $dll -Version $version -OutputDirectory $out
+& "$PSScriptRoot/tests/Packages.ps1" -Artifacts $Artifacts
+$archive = $packages.GitHub
 $checksum = "$archive.sha256"
-Set-Content -LiteralPath $checksum -Encoding ascii -Value "$hash  $([IO.Path]::GetFileName($archive))"
-Write-Output $checksum
+$packages.Values | ForEach-Object { $_; "$_.sha256" }
 if (!$Draft) { return }
 
 $tag = "v$version"
@@ -115,7 +86,7 @@ if ($LASTEXITCODE -or $changes -or (git -C $PSScriptRoot rev-parse HEAD) -ne $co
 }
 $notesFile = Join-Path $Artifacts "release-notes.md"
 Set-Content -LiteralPath $notesFile -Value $notes -Encoding utf8NoBOM -NoNewline
-$options = @('--repo', $repo, '--draft', '--target', $commit, '--title', "$name $tag", '--notes-file', $notesFile)
+$options = @('--repo', $repo, '--draft', '--target', $commit, '--title', "ShiftAtMidnight-VRMAvatarMod $tag", '--notes-file', $notesFile)
 if ($version.Contains('-')) { $options += '--prerelease' }
 gh release create $tag $archive $checksum @options
 if ($LASTEXITCODE) { throw 'Check GitHub for an incomplete draft before retrying.' }

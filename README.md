@@ -45,7 +45,7 @@ dotnet run --project tests/CoreTests.csproj -c Release
 ./build.ps1 -BepInEx 'D:\Games\ShiftAtMidnight\BepInEx' -TestVrm 'D:\Models\Avatar.vrm' -Package
 ```
 
-The build uses `-BepInEx`, then `SATM_BEPINEX`, then Windows Steam libraries in that order. For multiple matches or a custom installation, specify the BepInEx directory explicitly. The DLL is under `artifacts/bin/ShiftAtMidnight.VRMAvatarMod/release/`. Use `-Package` for a local player ZIP and SHA-256 file in `artifacts/packages/`. Private models and game libraries stay local. GitHub provides source archives for the release tag.
+The build uses `-BepInEx`, then `SATM_BEPINEX`, then Windows Steam libraries in that order. For multiple matches or a custom installation, specify the BepInEx directory explicitly. The DLL is under `artifacts/bin/ShiftAtMidnight.VRMAvatarMod/release/`. Use `-Package` to create the manual ZIP and, for three-part release versions, a Thunderstore ZIP with the same DLL. Each has a SHA-256 file in `artifacts/packages/`. Private models and game libraries stay local. GitHub provides source archives for the release tag. The draft command uploads only the manual ZIP and its checksum to GitHub.
 
 ### Maintainers
 

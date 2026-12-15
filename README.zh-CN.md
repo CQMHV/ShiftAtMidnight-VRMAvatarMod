@@ -61,7 +61,7 @@ dotnet run --project tests/CoreTests.csproj -c Release
 
 脚本依次使用 `-BepInEx` 参数、`SATM_BEPINEX` 环境变量和 Windows Steam 游戏库定位依赖。若有多个副本或安装路径特殊，可指定 `-BepInEx 'D:\Games\ShiftAtMidnight\BepInEx'`。
 
-加上 `-TestVrm 'D:\Models\Avatar.vrm'` 可额外检查本地模型。游玩包和校验文件默认输出到 `artifacts/packages/`，不含模型或游戏依赖。`-Package` 只在本地打包。GitHub 自动提供对应标签的源码下载。
+加上 `-TestVrm 'D:\Models\Avatar.vrm'` 可额外检查本地模型。`-Package` 在 `artifacts/packages/` 生成手动安装包，三段式正式版本还会生成使用相同 DLL 的 Thunderstore 包，各附 SHA-256 校验文件。打包不含模型和游戏依赖。GitHub 草稿只上传手动安装包及其校验文件，源码由 GitHub 自动提供。
 
 ### 维护者
 

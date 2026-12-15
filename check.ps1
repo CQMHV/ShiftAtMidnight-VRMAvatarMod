@@ -8,6 +8,13 @@ try {
     $allowed = '^(LICENSE|\.editorconfig|\.gitattributes|\.gitignore|Directory\.Build\.props|(?:src|tests)/packages\.lock\.json|.+\.(?:cs|csproj|md|txt|ps1|yml))$'
     $private = '(?i)(?:[a-z]:[\\/]+Users[\\/]|/(?:home|Users)/[^/\s]+/|gh[pousr]_[a-z0-9]{30,}|github_pat_[a-z0-9_]{40,}|-----BEGIN (?:OPENSSH |RSA |EC )?PRIVATE KEY-----)'
     foreach ($file in $files) {
+        if ($file -ceq 'thunderstore/icon.png') {
+            $icon = Get-Item -LiteralPath $file -Force
+            if ($icon.LinkType -or (Get-FileHash -LiteralPath $file).Hash -ne '28D2BA54240BD6F73AF384B1C417D079FE1C0C8B35C996070D20987177BE4987') {
+                throw 'Review the Thunderstore icon before updating its SHA-256.'
+            }
+            continue
+        }
         if ($file -notmatch $allowed -or $file -match '(^|/)(BepInEx|ShiftAtMidnight_Data|interop|artifacts|bin|obj)/' -or
             (Get-Item -Force -LiteralPath $file).LinkType) {
             throw "Unexpected tracked file: $file"
