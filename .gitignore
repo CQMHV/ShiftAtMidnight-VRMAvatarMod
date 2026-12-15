@@ -4,6 +4,15 @@ artifacts/
 *.user
 *.zip
 *.vrm
+*.glb
+*.gltf
+*.fbx
+*.assets
+*.resS
+*.pfx
+*.pem
+.env
+.env.*
 *.bundle
 *.unitypackage
 *.dll

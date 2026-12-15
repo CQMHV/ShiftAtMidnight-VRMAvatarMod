@@ -3,6 +3,7 @@
         <LangVersion>12.0</LangVersion>
         <ImplicitUsings>enable</ImplicitUsings>
         <Deterministic>true</Deterministic>
+        <RestoreLockedMode>true</RestoreLockedMode>
         <!-- Keep build metadata identical in a Git checkout and the source archive. -->
         <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
         <PathMap>$(MSBuildThisFileDirectory)=/src/</PathMap>
