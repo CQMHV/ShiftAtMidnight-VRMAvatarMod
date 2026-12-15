@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - The project is now named **ShiftAtMidnight-VRMAvatarMod**. The plugin ID, preferences filename and lobby key use `shiftatmidnight.vrmavatarmod`. Earlier settings and lobby announcements are not read.
+- The model library now lives in `ShiftAtMidnight-VRMAvatarMod/Models/` under the game directory. All profiles for the same installation share this folder.
 
 ### Added
 
@@ -18,7 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - VRM 1.0 SpringBone simulates avatar hair, tails and accessories locally using the springs, spheres and capsules embedded in each model.
 - VRM hands automatically align to the wrists and blend between relaxed, one-handed and two-handed poses using the avatar's finger bones. No animation files are needed.
 
-Download **ShiftAtMidnight-VRMAvatarMod-1.0.0-win-x64.zip** for Windows x64. You need BepInEx 6 IL2CPP and your own VRM 1.0 model. Back up your Models folder before upgrading. See the [installation guide](https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/blob/v1.0.0/README.md#play) and [compatibility notes](https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/blob/v1.0.0/docs/Compatibility.md).
+For manual installation on Windows x64, download **ShiftAtMidnight-VRMAvatarMod-1.0.0-win-x64.zip**. You need BepInEx 6 IL2CPP and your own VRM 1.0 model. See the [installation guide](https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/blob/v1.0.0/README.md#play) and [compatibility notes](https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/blob/v1.0.0/docs/Compatibility.md).
 
 ## [0.2.0] - 2026-12-16
 

@@ -316,8 +316,9 @@ try
         var bareId = "vrm." + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
         Require(model.Info.Id == bareId && model.Groups.Length > 0 && model.Info.Triangles > 0, "bare model");
         Require(model.Groups.Any(g => g.Bones.Length > 0 && g.Weights.Length > 0), "skinned model");
-        string folder = Path.Combine(directory, "models");
-        Directory.CreateDirectory(folder);
+        string folder = ModInfo.ModelDirectory(directory);
+        Require(folder == Path.Combine(directory, "ShiftAtMidnight-VRMAvatarMod", "Models"), "game-root model location");
+        Require(Catalog.Scan(folder).Models.Count == 0 && Directory.Exists(folder), "create empty model directory on first scan");
         string file = Path.Combine(folder, "item.vrm");
         File.WriteAllBytes(file, bytes);
         Require(Catalog.Scan(folder).Find(bareId)?.Info.Name == model.Info.Name, "identity independent of filename");

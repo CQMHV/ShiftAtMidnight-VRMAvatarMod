@@ -12,10 +12,9 @@ Use one Windows x64 package across game versions. Unlisted versions can load but
 
 ## Play
 
-1. Start with a working BepInEx 6 IL2CPP installation. Close the game and move any previous avatar test plug-in outside `BepInEx/plugins`.
-2. Extract the `win-x64.zip` package into the directory containing `ShiftAtMidnight.exe`. Merge the BepInEx folders. The DLL belongs in `BepInEx/plugins/ShiftAtMidnight-VRMAvatarMod/`.
-3. Put a trusted, self-contained `.vrm` file in the adjacent `Models/` directory. No avatar is included.
-4. Open **F8 → My model**, choose a model and click **Wear this model**. Select **Refresh** after changing files.
+1. Choose one installation method. With a mod manager, install the Thunderstore package and launch the modded game once. For manual installation, close the game, make sure BepInEx 6 IL2CPP is installed and extract both folders from the GitHub `win-x64.zip` into the directory containing `ShiftAtMidnight.exe`.
+2. In that game directory, put a trusted, self-contained `.vrm` file in `ShiftAtMidnight-VRMAvatarMod/Models/`. All profiles for this installation share the folder. No avatar is included.
+3. Open **F8 → My model**, choose a model and click **Wear this model**. Select **Refresh** after changing files.
 
 Close the menu during a shift and press **F5** to cycle through rear, front and first-person views. Scroll to zoom or hold **Alt** and move the mouse to orbit. Open **F8 → Camera** to adjust the camera position and enable **Remember view** across sessions.
 
@@ -29,7 +28,7 @@ ID sharing is on by default. The mod writes the match slot and model ID or a cle
 - When the announced ID is missing, select a teammate to override the global fallback. Select the default option to inherit it again.
 - An unmatched player uses the global fallback, then the game character. Unavailable explicit personal choices display the game character.
 
-Preferences, including per-player choices keyed by Steam ID, are local to `BepInEx/config/shiftatmidnight.vrmavatarmod.json`. Back up the Models directory before removing the plug-in folder.
+Preferences, including per-player choices keyed by Steam ID, are stored in the current profile's `BepInEx/config/shiftatmidnight.vrmavatarmod.json`. Check which settings are included before sharing a profile.
 
 ## Develop
 

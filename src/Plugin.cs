@@ -12,7 +12,7 @@ namespace ShiftAtMidnight.VRMAvatarMod;
 public sealed class Plugin : BasePlugin
 {
     internal static ManualLogSource Logger { get; private set; }
-    internal static string Models => Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location)!, "Models");
+    internal static string Models => ModInfo.ModelDirectory(Paths.GameRootPath);
     internal static string Preferences => Path.Combine(Paths.ConfigPath, ModInfo.PreferencesFile);
     private Driver driver;
 

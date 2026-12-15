@@ -4,14 +4,14 @@
 
 ## Single file / 直接使用
 
-Drop a self-contained VRM 1.0 file into the plug-in's `Models/` folder. Subdirectories are scanned. With no manifest, the ID is `vrm.` followed by the lowercase SHA-256 digest of the complete file. Renaming the file leaves this ID unchanged. Editing or re-exporting it usually changes the ID.
+Open the game folder containing `ShiftAtMidnight.exe` and drop a self-contained VRM 1.0 file into `ShiftAtMidnight-VRMAvatarMod/Models/`. All profiles for that installation share this directory. Subdirectories are scanned. With no manifest, the ID is `vrm.` followed by the lowercase SHA-256 digest of the complete file. Renaming the file leaves this ID unchanged. Editing or re-exporting it usually changes the ID.
 
-把贴图内嵌的 VRM 1.0 文件放到模组目录下的 `Models/`。支持子目录。没有清单时，模组根据整份文件内容生成 ID。改文件名不影响自动 ID，重新导出通常会改变它。
+打开 `ShiftAtMidnight.exe` 所在的游戏目录，把贴图内嵌的 VRM 1.0 文件放到 `ShiftAtMidnight-VRMAvatarMod/Models/`。同一份游戏的所有配置档共用此目录，支持子目录。没有清单时，模组根据整份文件内容生成 ID。改文件名不影响自动 ID，重新导出通常会改变它。
 
 ## Custom ID / 自定义标识
 
 ```text
-Models/
+ShiftAtMidnight-VRMAvatarMod/Models/
 ├── Solo.vrm
 └── NightClerk/
     ├── Avatar.vrm

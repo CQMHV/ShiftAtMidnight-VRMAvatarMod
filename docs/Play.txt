@@ -6,12 +6,11 @@ ShiftAtMidnight-VRMAvatarMod  |  Windows x64
 请准备一个来源可信、贴图内嵌的 VRM 1.0 文件。无需安装 Unity。
 
 1. 退出游戏，解压本包，打开 ShiftAtMidnight.exe 所在的文件夹。
-2. 如果已装过其他测试版，请把它的模组文件夹移出 BepInEx\plugins。
-   在 plugins 内改名仍可能同时加载两个版本。请保管好自己的模型。
-3. 将压缩包内的 BepInEx 文件夹复制到游戏目录，与同名文件夹合并。
+2. 本包用于手动安装。如果已用模组管理器安装，请勿重复安装。
+3. 将压缩包内的 BepInEx 和 ShiftAtMidnight-VRMAvatarMod 两个文件夹复制到游戏目录，与同名文件夹合并。
    请确认下面这个文件存在。
    BepInEx\plugins\ShiftAtMidnight-VRMAvatarMod\ShiftAtMidnight.VRMAvatarMod.dll
-4. 把自己的 .vrm 文件放在 DLL 旁边的 Models 文件夹内。
+4. 在 ShiftAtMidnight.exe 所在目录打开 ShiftAtMidnight-VRMAvatarMod\Models，放入自己的 .vrm 文件。
 5. 启动游戏，按 F8，点“我的模型”，选中模型后点“使用这个模型”。
    游戏运行时新加的文件，点“重新扫描”即可加载。再按 F8 关闭菜单。
 
@@ -33,9 +32,9 @@ F8 没反应时先检查目录是否多套了一层，再查看 BepInEx\LogOutpu
 
 English
 1. Close the game. Use a working BepInEx 6 IL2CPP installation for Windows x64.
-2. Move any previous avatar test plug-in outside BepInEx\plugins. Keep your own models.
-3. Extract the archive and merge its BepInEx folder into the folder containing ShiftAtMidnight.exe.
-4. Put a trusted, self-contained VRM 1.0 file in BepInEx\plugins\ShiftAtMidnight-VRMAvatarMod\Models.
+2. Use one installation method. Skip manual installation if you use a mod manager for VRMAvatarMod.
+3. Copy both BepInEx and ShiftAtMidnight-VRMAvatarMod into the directory containing ShiftAtMidnight.exe.
+4. Put a trusted, self-contained VRM 1.0 file in ShiftAtMidnight-VRMAvatarMod\Models under that game directory.
 5. Press F8, choose My model, select the avatar and click Wear this model. Use Refresh after adding files.
    Close the menu during a shift. Press F5 to cycle through rear, front and first-person views.
    Scroll to zoom or hold Alt and move the mouse to orbit. Open F8 → Camera to adjust the position

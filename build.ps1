@@ -94,7 +94,7 @@ $null = [IO.Directory]::CreateDirectory($out)
 $plugin = "BepInEx/plugins/$name"
 $player = [ordered]@{
     "$plugin/ShiftAtMidnight.VRMAvatarMod.dll" = $dll
-    "$plugin/Models/" = $null
+    "$name/Models/" = $null
     "$plugin/LICENSE" = Join-Path $PSScriptRoot "LICENSE"
     "README.txt" = Join-Path $PSScriptRoot "docs/Play.txt"
 }

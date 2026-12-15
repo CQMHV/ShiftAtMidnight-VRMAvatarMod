@@ -314,8 +314,8 @@ internal sealed class Wardrobe(Session session) : IDisposable
             if (key == ActiveChoice) b.Label(L("IN USE", "已选"), 606, y + 14, 84, 36, 14, Mint, TextAnchor.MiddleRight, true);
         }
         if (session.Library.Models.Count == 0 && !session.Scanning)
-            b.Label(L("Put .vrm files in the Models folder next to the plug-in and press Refresh.",
-                "把 .vrm 文件放到插件旁的 Models 文件夹，再点击“重新扫描”。"),
+            b.Label(L($"Put .vrm files in the game folder under\n{ModInfo.ModelFolder}\nThen press Refresh.",
+                $"在游戏目录下的以下文件夹放入 .vrm 文件\n{ModInfo.ModelFolder}\n然后点击“重新扫描”。"),
                 289, 337, 397, 100, 17, Muted, TextAnchor.UpperLeft, false, true);
         if (pages > 1)
         {
