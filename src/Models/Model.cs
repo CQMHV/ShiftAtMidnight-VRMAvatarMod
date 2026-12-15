@@ -2,7 +2,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace ShiftAtMidnight.AvatarMod.Models
+namespace ShiftAtMidnight.VRMAvatarMod.Models
 {
     // Only the game adapter needs these slots. Other VRM nodes remain in the hierarchy.
     public enum BoneSlot : byte

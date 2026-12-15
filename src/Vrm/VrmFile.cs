@@ -2,9 +2,9 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text.Json;
-using ShiftAtMidnight.AvatarMod.Models;
+using ShiftAtMidnight.VRMAvatarMod.Models;
 
-namespace ShiftAtMidnight.AvatarMod.Vrm;
+namespace ShiftAtMidnight.VRMAvatarMod.Vrm;
 
 // The file reader is managed-only. Unity resources are created later on the main thread.
 public static class VrmFile

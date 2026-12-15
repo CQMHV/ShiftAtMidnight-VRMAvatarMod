@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using System.Text.Json;
 
-namespace ShiftAtMidnight.AvatarMod.Models;
+namespace ShiftAtMidnight.VRMAvatarMod.Models;
 
 // An empty choice means the original game appearance. An absent per-player
 // entry has a separate meaning: use the observer's global setting.

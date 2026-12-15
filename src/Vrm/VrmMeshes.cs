@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using System.Text.Json;
-using ShiftAtMidnight.AvatarMod.Models;
+using ShiftAtMidnight.VRMAvatarMod.Models;
 
-namespace ShiftAtMidnight.AvatarMod.Vrm;
+namespace ShiftAtMidnight.VRMAvatarMod.Vrm;
 
 internal sealed partial class VrmReader
 {

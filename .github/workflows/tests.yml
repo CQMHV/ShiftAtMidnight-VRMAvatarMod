@@ -28,7 +28,7 @@ jobs:
           dotnet-version: '9.0.321'
       - name: Verify locked dependencies without game libraries
         run: |
-          dotnet restore src/ShiftAtMidnight.AvatarMod.csproj --locked-mode
+          dotnet restore src/ShiftAtMidnight.VRMAvatarMod.csproj --locked-mode
           dotnet restore tests/CoreTests.csproj --locked-mode
       - name: Run synthetic VRM and multiplayer tests
         run: dotnet run --project tests/CoreTests.csproj -c Release --no-restore

@@ -5,7 +5,7 @@ using BepInEx.Logging;
 using System.Reflection;
 using UnityEngine;
 
-namespace ShiftAtMidnight.AvatarMod;
+namespace ShiftAtMidnight.VRMAvatarMod;
 
 [BepInPlugin(ModInfo.Id, ModInfo.Title, ModInfo.Version)]
 [BepInProcess("ShiftAtMidnight.exe")]

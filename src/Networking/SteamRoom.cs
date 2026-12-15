@@ -2,7 +2,7 @@
 using Steamworks;
 using Il2CppInterop.Runtime;
 
-namespace ShiftAtMidnight.AvatarMod.Networking;
+namespace ShiftAtMidnight.VRMAvatarMod.Networking;
 
 internal sealed class SteamRoom : IRoom
 {

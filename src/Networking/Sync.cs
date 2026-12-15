@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using System.Globalization;
-using ShiftAtMidnight.AvatarMod.Models;
+using ShiftAtMidnight.VRMAvatarMod.Models;
 
-namespace ShiftAtMidnight.AvatarMod.Networking;
+namespace ShiftAtMidnight.VRMAvatarMod.Networking;
 
 public static class Identity
 {

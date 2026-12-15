@@ -1,11 +1,15 @@
 # Changelog
 
-Notable changes to Shift At Midnight Avatar Mod are listed here, newest first.
+Notable changes to ShiftAtMidnight-VRMAvatarMod are listed here, newest first.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
 ## [1.0.0] - 2026-12-16
+
+### Changed
+
+- The project is now named **ShiftAtMidnight-VRMAvatarMod**. The plugin ID, preferences filename and lobby key use `shiftatmidnight.vrmavatarmod`. Earlier settings and lobby announcements are not read.
 
 ### Added
 
@@ -14,21 +18,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - VRM 1.0 SpringBone simulates avatar hair, tails and accessories locally using the springs, spheres and capsules embedded in each model.
 - VRM hands automatically align to the wrists and blend between relaxed, one-handed and two-handed poses using the avatar's finger bones. No animation files are needed.
 
-Download **ShiftAtMidnight-AvatarMod-1.0.0-win-x64.zip** for Windows x64. You need BepInEx 6 IL2CPP and your own VRM 1.0 model. Back up your Models folder before upgrading. See the [installation guide](https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/blob/v1.0.0/README.md#play) and [compatibility notes](https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/blob/v1.0.0/docs/Compatibility.md).
+Download **ShiftAtMidnight-VRMAvatarMod-1.0.0-win-x64.zip** for Windows x64. You need BepInEx 6 IL2CPP and your own VRM 1.0 model. Back up your Models folder before upgrading. See the [installation guide](https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/blob/v1.0.0/README.md#play) and [compatibility notes](https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/blob/v1.0.0/docs/Compatibility.md).
 
 ## [0.2.0] - 2026-12-16
 
 ### Added
 
-- The `[Compatibility]` line in `BepInEx/LogOutput.log` reports the AvatarMod, game, Unity and BepInEx versions.
-- A [compatibility guide](https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/blob/v0.2.0/docs/Compatibility.md) and [report form](https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/issues/new?template=compatibility.yml) let players share working builds and report problems.
+- The `[Compatibility]` line in `BepInEx/LogOutput.log` reports the VRMAvatarMod, game, Unity and BepInEx versions.
+- A [compatibility guide](https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/blob/v0.2.0/docs/Compatibility.md) and [report form](https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/issues/new?template=compatibility.yml) let players share working builds and report problems.
 
 ### Changed
 
 - A missing lobby API stops lobby polling until restart while local avatar updates continue. The F8 menu reports disabled lobby sync or player binding.
 - Startup messages no longer include the local model directory.
 
-This release has not been tested in game. See the [installation guide](https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/blob/v0.2.0/README.md#play) before upgrading.
+This release has not been tested in game. See the [installation guide](https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/blob/v0.2.0/README.md#play) before upgrading.
 
 ## [0.1.0] - 2026-12-15
 
@@ -40,7 +44,7 @@ This release has not been tested in game. See the [installation guide](https://g
 - Share model IDs through the Steam lobby. Teammates with the mod use their own local copies of matching avatars. Sharing is enabled by default and can be turned off. Model files stay on your device.
 - Set a global fallback avatar and override it for individual teammates whose models are missing locally. Preferences are saved on your device.
 
-[Unreleased]: https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/compare/v1.0.0...main
-[1.0.0]: https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/compare/v0.2.0...v1.0.0
-[0.2.0]: https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/releases/tag/v0.1.0
+[Unreleased]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.0.0...main
+[1.0.0]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v0.2.0...v1.0.0
+[0.2.0]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/releases/tag/v0.1.0

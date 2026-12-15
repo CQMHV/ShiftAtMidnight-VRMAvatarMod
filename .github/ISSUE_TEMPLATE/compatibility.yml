@@ -18,7 +18,7 @@ body:
   - type: input
     id: versions
     attributes:
-      label: AvatarMod, Unity and BepInEx versions
+      label: VRMAvatarMod, Unity and BepInEx versions
       description: Copy the [Compatibility] startup line from BepInEx/LogOutput.log or enter the versions you know. Include the commit for local builds.
     validations:
       required: true

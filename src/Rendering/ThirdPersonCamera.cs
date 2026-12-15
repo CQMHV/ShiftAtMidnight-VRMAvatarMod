@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
-using ShiftAtMidnight.AvatarMod.Models;
+using ShiftAtMidnight.VRMAvatarMod.Models;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using RenderCallback = Il2CppSystem.Action<UnityEngine.Rendering.ScriptableRenderContext, UnityEngine.Camera>;
 
-namespace ShiftAtMidnight.AvatarMod.Rendering;
+namespace ShiftAtMidnight.VRMAvatarMod.Rendering;
 
 internal sealed class ThirdPersonCamera : IDisposable
 {

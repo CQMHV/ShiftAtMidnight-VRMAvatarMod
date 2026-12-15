@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-namespace ShiftAtMidnight.AvatarMod.Models;
+namespace ShiftAtMidnight.VRMAvatarMod.Models;
 
 internal readonly record struct Locomotion(bool Walking, bool Running, bool Crouching, bool MidAir)
 {

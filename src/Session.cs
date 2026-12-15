@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using System.Globalization;
 using Il2CppInterop.Runtime;
-using ShiftAtMidnight.AvatarMod.Models;
-using ShiftAtMidnight.AvatarMod.Networking;
-using ShiftAtMidnight.AvatarMod.Rendering;
+using ShiftAtMidnight.VRMAvatarMod.Models;
+using ShiftAtMidnight.VRMAvatarMod.Networking;
+using ShiftAtMidnight.VRMAvatarMod.Rendering;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
-namespace ShiftAtMidnight.AvatarMod;
+namespace ShiftAtMidnight.VRMAvatarMod;
 
 internal sealed class Peer(ulong id, string label, string announced, string shown)
 {

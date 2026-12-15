@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using System.Numerics;
 
-namespace ShiftAtMidnight.AvatarMod.Models;
+namespace ShiftAtMidnight.VRMAvatarMod.Models;
 
 // Coordinates are measured in avatar space before animation and include rig scale.
 internal sealed class HandPose

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using Il2CppInterop.Runtime;
-using ShiftAtMidnight.AvatarMod.Models;
-using ShiftAtMidnight.AvatarMod.Rendering;
+using ShiftAtMidnight.VRMAvatarMod.Models;
+using ShiftAtMidnight.VRMAvatarMod.Rendering;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 using Text = UnityEngine.UI.Text;
 
-namespace ShiftAtMidnight.AvatarMod.UI;
+namespace ShiftAtMidnight.VRMAvatarMod.UI;
 
 internal sealed class Board : IDisposable
 {

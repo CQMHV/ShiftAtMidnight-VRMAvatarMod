@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-using ShiftAtMidnight.AvatarMod.Models;
+using ShiftAtMidnight.VRMAvatarMod.Models;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using static ShiftAtMidnight.AvatarMod.UI.Board;
+using static ShiftAtMidnight.VRMAvatarMod.UI.Board;
 
-namespace ShiftAtMidnight.AvatarMod.UI;
+namespace ShiftAtMidnight.VRMAvatarMod.UI;
 
 internal sealed class Wardrobe(Session session) : IDisposable
 {
@@ -167,7 +167,7 @@ internal sealed class Wardrobe(Session session) : IDisposable
         b.Box(38, 26, 8, 21, Gold);
         b.Box(50, 26, 8, 32, Gold);
         b.Label("SHIFT AT MIDNIGHT", 74, 10, 315, 26, 14, Gold, TextAnchor.MiddleLeft, true);
-        b.Label("AVATAR MOD", 73, 30, 315, 40, 25, Cream, TextAnchor.MiddleLeft, true);
+        b.Label("VRM AVATAR MOD", 73, 30, 315, 40, 25, Cream, TextAnchor.MiddleLeft, true);
         b.Label(session.Sync.Connected ? L("STEAM LOBBY", "Steam 大厅已连接") : L("LOCAL", "本地模式"),
             397, 21, 154, 40, 14, session.Sync.Connected ? Mint : Muted, TextAnchor.MiddleRight, true);
         b.Button(Settings.Share ? L("Share ID   ON", "同步标识   开") : L("Share ID   OFF", "同步标识   关"),

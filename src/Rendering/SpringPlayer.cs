@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-using ShiftAtMidnight.AvatarMod.Models;
+using ShiftAtMidnight.VRMAvatarMod.Models;
 using UnityEngine;
 using Point = System.Numerics.Vector3;
 
-namespace ShiftAtMidnight.AvatarMod.Rendering;
+namespace ShiftAtMidnight.VRMAvatarMod.Rendering;
 
 // One history per player, even if several players share the same ModelAssets.
 internal sealed class SpringPlayer

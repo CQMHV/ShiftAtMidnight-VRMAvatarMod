@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-using ShiftAtMidnight.AvatarMod.Models;
+using ShiftAtMidnight.VRMAvatarMod.Models;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
 
-namespace ShiftAtMidnight.AvatarMod.Rendering;
+namespace ShiftAtMidnight.VRMAvatarMod.Rendering;
 
 internal sealed class AvatarView : IDisposable
 {

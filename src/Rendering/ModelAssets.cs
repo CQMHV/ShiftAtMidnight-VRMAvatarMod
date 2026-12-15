@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using System.Runtime.InteropServices;
-using ShiftAtMidnight.AvatarMod.Models;
+using ShiftAtMidnight.VRMAvatarMod.Models;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
 
-namespace ShiftAtMidnight.AvatarMod.Rendering;
+namespace ShiftAtMidnight.VRMAvatarMod.Rendering;
 
 // Created and disposed on the Unity thread. One copy of each asset per active model ID.
 internal sealed class ModelAssets : IDisposable

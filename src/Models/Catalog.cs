@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-using ShiftAtMidnight.AvatarMod.Vrm;
+using ShiftAtMidnight.VRMAvatarMod.Vrm;
 
-namespace ShiftAtMidnight.AvatarMod.Models;
+namespace ShiftAtMidnight.VRMAvatarMod.Models;
 
 public sealed class Entry
 {

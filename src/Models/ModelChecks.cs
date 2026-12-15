@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 
-namespace ShiftAtMidnight.AvatarMod.Models
+namespace ShiftAtMidnight.VRMAvatarMod.Models
 {
     public static class ModelChecks
     {

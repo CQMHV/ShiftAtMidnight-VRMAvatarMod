@@ -1,4 +1,4 @@
-# Shift At Midnight Avatar Mod
+# ShiftAtMidnight-VRMAvatarMod
 
 [简体中文](README.zh-CN.md) · [Model format](docs/Models.md) · [Player guide](docs/Play.txt) · [Changelog](CHANGELOG.md)
 
@@ -8,12 +8,12 @@ A client-side avatar mod for **Shift At Midnight** on Windows x64. Choose a loca
 
 ## Game versions
 
-Use one Windows x64 package across game versions. Unlisted versions can load but may have untested features. See [compatibility and test results](docs/Compatibility.md) or [report a working or broken build](https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/issues/new?template=compatibility.yml).
+Use one Windows x64 package across game versions. Unlisted versions can load but may have untested features. See [compatibility and test results](docs/Compatibility.md) or [report a working or broken build](https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/issues/new?template=compatibility.yml).
 
 ## Play
 
 1. Start with a working BepInEx 6 IL2CPP installation. Close the game and move any previous avatar test plug-in outside `BepInEx/plugins`.
-2. Extract the `win-x64.zip` package into the directory containing `ShiftAtMidnight.exe`. Merge the BepInEx folders. The DLL belongs in `BepInEx/plugins/ShiftAtMidnight-AvatarMod/`.
+2. Extract the `win-x64.zip` package into the directory containing `ShiftAtMidnight.exe`. Merge the BepInEx folders. The DLL belongs in `BepInEx/plugins/ShiftAtMidnight-VRMAvatarMod/`.
 3. Put a trusted, self-contained `.vrm` file in the adjacent `Models/` directory. No avatar is included.
 4. Open **F8 → My model**, choose a model and click **Wear this model**. Select **Refresh** after changing files.
 
@@ -29,7 +29,7 @@ ID sharing is on by default. The mod writes the match slot and model ID or a cle
 - When the announced ID is missing, select a teammate to override the global fallback. Select the default option to inherit it again.
 - An unmatched player uses the global fallback, then the game character. Unavailable explicit personal choices display the game character.
 
-Preferences, including per-player choices keyed by Steam ID, are local to `BepInEx/config/shiftatmidnight.avatarmod.json`. Back up the Models directory before removing the plug-in folder.
+Preferences, including per-player choices keyed by Steam ID, are local to `BepInEx/config/shiftatmidnight.vrmavatarmod.json`. Back up the Models directory before removing the plug-in folder.
 
 ## Develop
 
@@ -46,7 +46,7 @@ dotnet run --project tests/CoreTests.csproj -c Release
 ./build.ps1 -BepInEx 'D:\Games\ShiftAtMidnight\BepInEx' -TestVrm 'D:\Models\Avatar.vrm' -Package
 ```
 
-The build uses `-BepInEx`, then `SATM_BEPINEX`, then Windows Steam libraries in that order. For multiple matches or a custom installation, specify the BepInEx directory explicitly. The DLL is under `artifacts/bin/ShiftAtMidnight.AvatarMod/release/`. Use `-Package` for a local player ZIP and SHA-256 file in `artifacts/packages/`. Private models and game libraries stay local. GitHub provides source archives for the release tag.
+The build uses `-BepInEx`, then `SATM_BEPINEX`, then Windows Steam libraries in that order. For multiple matches or a custom installation, specify the BepInEx directory explicitly. The DLL is under `artifacts/bin/ShiftAtMidnight.VRMAvatarMod/release/`. Use `-Package` for a local player ZIP and SHA-256 file in `artifacts/packages/`. Private models and game libraries stay local. GitHub provides source archives for the release tag.
 
 ### Maintainers
 

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-using ShiftAtMidnight.AvatarMod;
-using ShiftAtMidnight.AvatarMod.Models;
-using ShiftAtMidnight.AvatarMod.Networking;
-using ShiftAtMidnight.AvatarMod.Vrm;
+using ShiftAtMidnight.VRMAvatarMod;
+using ShiftAtMidnight.VRMAvatarMod.Models;
+using ShiftAtMidnight.VRMAvatarMod.Networking;
+using ShiftAtMidnight.VRMAvatarMod.Vrm;
 using System.Numerics;
 
-var directory = Path.Combine(Path.GetTempPath(), "ShiftAtMidnight.AvatarMod.Tests-" + Guid.NewGuid().ToString("N"));
+var directory = Path.Combine(Path.GetTempPath(), "ShiftAtMidnight.VRMAvatarMod.Tests-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(directory);
 int count = 0;
 void Require(bool condition, string name)
@@ -23,8 +23,10 @@ void Reject(Action action, string name)
 
 try
 {
-    Require(ModInfo.PreferencesFile == "shiftatmidnight.avatarmod.json", "preferences file");
-    Require(ModInfo.LobbyKey == "shiftatmidnight.avatarmod.model", "lobby key");
+    Require(ModInfo.Title == "ShiftAtMidnight-VRMAvatarMod" && ModInfo.Id == "shiftatmidnight.vrmavatarmod",
+        "project name and BepInEx plugin ID");
+    Require(ModInfo.PreferencesFile == "shiftatmidnight.vrmavatarmod.json", "preferences file");
+    Require(ModInfo.LobbyKey == "shiftatmidnight.vrmavatarmod.model", "lobby key");
     var versions = Compatibility.Describe("2.0.0", () => "99.4.1", () => "6000.0.69f1", () => "6.0.0-be.788");
     Require(versions == "[Compatibility] Mod=2.0.0 Game=99.4.1 Unity=6000.0.69f1 BepInEx=6.0.0-be.788",
         "unlisted games retain their reported version");

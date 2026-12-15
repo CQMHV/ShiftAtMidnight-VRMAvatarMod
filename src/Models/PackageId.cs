@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using System.Text.Json;
 
-namespace ShiftAtMidnight.AvatarMod.Models;
+namespace ShiftAtMidnight.VRMAvatarMod.Models;
 
 // One optional sidecar per package directory. It never supplies a path to open.
 internal static class PackageId

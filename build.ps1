@@ -57,7 +57,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $BepInEx "interop/Assembly-CSharp.dl
 }
 $Artifacts = [IO.Path]::GetFullPath($Artifacts)
 $flags = @("-c", "Release", "--artifacts-path", $Artifacts, "-p:UseSharedCompilation=false")
-dotnet build (Join-Path $PSScriptRoot "src/ShiftAtMidnight.AvatarMod.csproj") @flags "-p:BepRoot=$BepInEx"
+dotnet build (Join-Path $PSScriptRoot "src/ShiftAtMidnight.VRMAvatarMod.csproj") @flags "-p:BepRoot=$BepInEx"
 if ($LASTEXITCODE) { throw "Player build failed" }
 dotnet build (Join-Path $PSScriptRoot "tests/CoreTests.csproj") @flags
 if ($LASTEXITCODE) { throw "Test build failed" }
@@ -65,7 +65,7 @@ $arguments = @()
 if ($TestVrm) { $arguments += (Resolve-Path -LiteralPath $TestVrm).Path }
 dotnet (Join-Path $Artifacts "bin/CoreTests/release/CoreTests.dll") @arguments
 if ($LASTEXITCODE) { throw "Test failed" }
-$dll = Join-Path $Artifacts "bin/ShiftAtMidnight.AvatarMod/release/ShiftAtMidnight.AvatarMod.dll"
+$dll = Join-Path $Artifacts "bin/ShiftAtMidnight.VRMAvatarMod/release/ShiftAtMidnight.VRMAvatarMod.dll"
 Write-Output $dll
 if (!$Package) { return }
 
@@ -88,12 +88,12 @@ function Write-ModArchive([string]$Path, [System.Collections.IDictionary]$Entrie
     Write-Output $Path
 }
 
-$name = "ShiftAtMidnight-AvatarMod"
+$name = "ShiftAtMidnight-VRMAvatarMod"
 $out = Join-Path $Artifacts "packages"
 $null = [IO.Directory]::CreateDirectory($out)
 $plugin = "BepInEx/plugins/$name"
 $player = [ordered]@{
-    "$plugin/ShiftAtMidnight.AvatarMod.dll" = $dll
+    "$plugin/ShiftAtMidnight.VRMAvatarMod.dll" = $dll
     "$plugin/Models/" = $null
     "$plugin/LICENSE" = Join-Path $PSScriptRoot "LICENSE"
     "README.txt" = Join-Path $PSScriptRoot "docs/Play.txt"

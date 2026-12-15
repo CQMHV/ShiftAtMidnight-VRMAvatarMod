@@ -1,4 +1,4 @@
-# Shift At Midnight Avatar Mod
+# ShiftAtMidnight-VRMAvatarMod
 
 [English](README.md) · [模型文件规范](docs/Models.md) · [游玩说明](docs/Play.txt) · [更新日志](CHANGELOG.md)
 
@@ -8,7 +8,7 @@
 
 ## 游戏版本
 
-不同游戏版本共用一个 Windows x64 游玩包。模组不会因版本号未知而拒绝加载，未验证的版本仍可能有功能异常。请查看[兼容性与实测记录](docs/Compatibility.md)，也可以[反馈成功或失败的测试结果](https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/issues/new?template=compatibility.yml)。
+不同游戏版本共用一个 Windows x64 游玩包。模组不会因版本号未知而拒绝加载，未验证的版本仍可能有功能异常。请查看[兼容性与实测记录](docs/Compatibility.md)，也可以[反馈成功或失败的测试结果](https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/issues/new?template=compatibility.yml)。
 
 反馈时请注明游戏菜单中的版本、模组版本和实测项目。新版模组会在 `BepInEx/LogOutput.log` 中输出 `[Compatibility]` 版本信息。提交前请删除账号、玩家名、模型 ID 和个人路径，不要上传完整日志、模型或游戏文件。
 
@@ -24,8 +24,8 @@
 ```text
 BepInEx/
 └── plugins/
-    └── ShiftAtMidnight-AvatarMod/
-        ├── ShiftAtMidnight.AvatarMod.dll
+    └── ShiftAtMidnight-VRMAvatarMod/
+        ├── ShiftAtMidnight.VRMAvatarMod.dll
         ├── LICENSE
         └── Models/
             └── Avatar.vrm
@@ -45,7 +45,7 @@ BepInEx/
 | 缺少模型，个人设置为跟随全局 | 全局回退。不可用时显示原版 |
 | 没有匹配到队友身份 | 全局回退。不可用时显示原版 |
 
-关闭同步后，不再向其他玩家公布自己的模型 ID。其他玩家仍可能按自己的全局回退设置显示你。个人回退和 Steam ID 的对应关系只保存在本地配置 `BepInEx/config/shiftatmidnight.avatarmod.json` 中。
+关闭同步后，不再向其他玩家公布自己的模型 ID。其他玩家仍可能按自己的全局回退设置显示你。个人回退和 Steam ID 的对应关系只保存在本地配置 `BepInEx/config/shiftatmidnight.vrmavatarmod.json` 中。
 
 若 F8 无反应，检查目录层级和 `BepInEx/LogOutput.log`。卸载时退出游戏，将模组整个目录移出插件目录，妥善保管其中的模型。
 

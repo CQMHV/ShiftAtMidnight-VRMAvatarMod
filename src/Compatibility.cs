@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-namespace ShiftAtMidnight.AvatarMod;
+namespace ShiftAtMidnight.VRMAvatarMod;
 
 internal static class Compatibility
 {

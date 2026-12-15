@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using System.Numerics;
 
-namespace ShiftAtMidnight.AvatarMod.Models;
+namespace ShiftAtMidnight.VRMAvatarMod.Models;
 
 internal sealed class SpringRig(SpringCollider[] colliders, SpringSegment[] segments, int chains)
 {
