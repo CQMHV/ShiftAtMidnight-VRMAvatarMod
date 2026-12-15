@@ -23,6 +23,11 @@ internal sealed class ThirdPersonCamera : IDisposable
     private Camera collectedFor;
     private readonly List<Renderer> hands = new();
     private readonly List<Renderer> body = new();
+    private readonly List<(Animator Animator, bool HasCrouch, bool HasAir, Locomotion Original)> animators = new();
+    private Vector3 previousPosition;
+    private float travel, elapsed;
+    private Locomotion motion;
+    private bool loggedWalk, loggedRun, loggedAir, loggedLanding;
     private readonly List<(Renderer Part, bool Enabled, bool Hidden, ShadowCastingMode Shadows)> changed = new();
     private Session session;
     private int playerId;
@@ -83,7 +88,13 @@ internal sealed class ThirdPersonCamera : IDisposable
             collectedFor = camera;
             playerId = player.GetInstanceID();
             CollectMeshes(player, camera);
+            var third = player.thirdPersonMan;
+            TrackAnimation(third.bodyAnim, hasCrouch: true, hasAir: false);
+            TrackAnimation(third.legsAnim, hasCrouch: true, hasAir: true);
+            TrackAnimation(third.armsAnim, hasCrouch: false, hasAir: true);
+            previousPosition = player.transform.position;
         }
+        UpdateLocomotion(fps, player.transform.position);
         var mouse = Mouse.current;
         if (!menu && mouse != null && keys != null && (keys.leftAltKey.isPressed || keys.rightAltKey.isPressed))
         {
@@ -146,6 +157,57 @@ internal sealed class ThirdPersonCamera : IDisposable
             limit = Mathf.Min(limit, Mathf.Max(0, hit.distance - .05f));
         }
         return limit;
+    }
+
+    private void TrackAnimation(Animator animator, bool hasCrouch, bool hasAir)
+    {
+        if (!animator || animators.Any(entry => entry.Animator == animator)) return;
+        animators.Add((animator, hasCrouch, hasAir, new Locomotion(animator.GetBool("Walking"),
+            animator.GetBool("Running"), hasCrouch && animator.GetBool("Crouching"),
+            hasAir && animator.GetBool("MidAir"))));
+    }
+
+    private static void ApplyMotion(Animator animator, bool hasCrouch, bool hasAir, Locomotion state)
+    {
+        animator.SetBool("Walking", state.Walking);
+        animator.SetBool("Running", state.Running);
+        if (hasCrouch) animator.SetBool("Crouching", state.Crouching);
+        if (hasAir) animator.SetBool("MidAir", state.MidAir);
+    }
+
+    private void UpdateLocomotion(FPSController fps, Vector3 position)
+    {
+        // Average horizontal travel over several frames to bridge simulation ticks.
+        var delta = position - previousPosition;
+        previousPosition = position;
+        delta.y = 0;
+        travel += delta.magnitude;
+        elapsed += Time.deltaTime;
+        if (elapsed >= .08f)
+        {
+            float speed = travel / elapsed;
+            motion = Locomotion.FromMovement(speed, fps.walkSpeed, fps.runSpeed, fps.IsCrouching);
+            travel = elapsed = 0;
+            if ((motion.Walking && !loggedWalk) || (motion.Running && !loggedRun))
+            {
+                loggedWalk |= motion.Walking;
+                loggedRun |= motion.Running;
+                Plugin.Logger.LogInfo($"Local movement: {motion}, speed={speed:F2}, animators={animators.Count}");
+            }
+        }
+        var frame = motion.ForFrame(fps.grounded);
+        foreach (var (animator, crouch, air, _) in animators)
+            if (animator) ApplyMotion(animator, crouch, air, frame);
+        if (frame.MidAir && !loggedAir)
+        {
+            loggedAir = true;
+            Plugin.Logger.LogInfo("Local movement: entered MidAir");
+        }
+        else if (!frame.MidAir && loggedAir && !loggedLanding)
+        {
+            loggedLanding = true;
+            Plugin.Logger.LogInfo($"Local movement: landed, {frame}");
+        }
     }
 
     private void CollectMeshes(PlayerManager player, Camera camera)
@@ -275,6 +337,11 @@ internal sealed class ThirdPersonCamera : IDisposable
     private void Suspend()
     {
         ReleaseOrbit();
+        foreach (var (animator, crouch, air, original) in animators)
+            if (animator) ApplyMotion(animator, crouch, air, original);
+        animators.Clear();
+        travel = elapsed = 0;
+        motion = default;
         owner = null;
         collectedFor = null;
         body.Clear();

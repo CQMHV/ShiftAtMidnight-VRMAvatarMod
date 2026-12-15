@@ -16,6 +16,11 @@ internal sealed class AvatarView : IDisposable
     private readonly List<Arm> arms = new();
     private readonly List<Leg> legs = new();
     private readonly Transform srcHip, dstHip;
+    private readonly Transform sourceThigh, avatarThigh;
+    private Vector3 sampleOrigin;
+    private Quaternion initialSource, initialAvatar;
+    private float sourceSwing, avatarSwing;
+    private bool sampling, reported;
     private bool hiding;
     public string ModelId { get; }
     public bool Alive => anchor && source && srcHip && dstHip;
@@ -59,6 +64,8 @@ internal sealed class AvatarView : IDisposable
             }
             srcHip = driven[BoneSlot.Hips];
             dstHip = target[BoneSlot.Hips];
+            sourceThigh = driven[BoneSlot.LeftUpLeg];
+            avatarThigh = target[BoneSlot.LeftUpLeg];
             float hipHeight = body.InverseTransformPoint(dstHip.position).y;
             float scale = rest[BoneSlot.Hips].m13 / hipHeight;
             if (!(scale > 0) || !float.IsFinite(scale)) throw new InvalidDataException("Place the root at ground level");
@@ -161,6 +168,7 @@ internal sealed class AvatarView : IDisposable
         dstHip.position = srcHip.position;
         foreach (var arm in arms) arm.Adjust();
         foreach (var leg in legs) leg.Solve();
+        if (localCamera && !reported) CheckMovement();
         if (hiding) return;
         // Capture the original flags at the point of suppression, including after a respawn.
         for (int i = 0; i < original.Count; i++)
@@ -171,6 +179,27 @@ internal sealed class AvatarView : IDisposable
         anchor.SetActive(true);
         hiding = true;
         foreach (var state in original) if (state.Part) state.Part.forceRenderingOff = true;
+    }
+
+    // One sample per local avatar, measured relative to the hip so turns don't count as walking.
+    private void CheckMovement()
+    {
+        var from = Quaternion.Inverse(srcHip.rotation) * sourceThigh.rotation;
+        var to = Quaternion.Inverse(dstHip.rotation) * avatarThigh.rotation;
+        var origin = anchor.transform.position;
+        if (!sampling)
+        {
+            sampling = true;
+            sampleOrigin = origin;
+            initialSource = from;
+            initialAvatar = to;
+            return;
+        }
+        sourceSwing = Mathf.Max(sourceSwing, Quaternion.Angle(initialSource, from));
+        avatarSwing = Mathf.Max(avatarSwing, Quaternion.Angle(initialAvatar, to));
+        if ((origin - sampleOrigin).sqrMagnitude < 4f) return;
+        reported = true;
+        Plugin.Logger.LogInfo($"Local thigh motion over 2m: game={sourceSwing:F1} deg, VRM={avatarSwing:F1} deg");
     }
 
     private void Restore()

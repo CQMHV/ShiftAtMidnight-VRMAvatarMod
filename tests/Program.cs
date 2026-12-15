@@ -70,6 +70,17 @@ try
     prefs.Save(settings);
     var loaded = Selections.Load(settings, false);
     Require(loaded.Mine == modelId && loaded.Players[3] == "" && loaded.Language == "zh", "preferences survive atomic replace");
+    Require(Locomotion.FromMovement(.02f, 3, 6, false) == default, "ignore idle drift");
+    Require(Locomotion.FromMovement(3, 3, 6, false) == new Locomotion(true, false, false, false), "walking only");
+    Require(Locomotion.FromMovement(6, 3, 6, false) == new Locomotion(false, true, false, false), "running only");
+    Require(Locomotion.FromMovement(6, 3, 6, true) == new Locomotion(true, false, true, false), "crouch excludes running");
+    Require(Locomotion.FromMovement(0, 3, 6, true) == new Locomotion(false, false, true, false), "stationary crouch");
+    foreach (float speed in new[] { 0f, 3f, 6f })
+    {
+        var ground = Locomotion.FromMovement(speed, 3, 6, false);
+        Require(ground.ForFrame(false) == new Locomotion(false, false, false, true), "air overrides gait");
+        Require(ground.ForFrame(true) == ground, "landing restores gait immediately");
+    }
     var camera = loaded.Camera;
     Require(camera.Mode == ViewMode.First && !camera.Remember, "first-person startup");
     camera.Cycle();
