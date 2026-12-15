@@ -1,0 +1,16 @@
+<Project>
+    <PropertyGroup>
+        <LangVersion>12.0</LangVersion>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Deterministic>true</Deterministic>
+        <!-- Keep build metadata identical in a Git checkout and the source archive. -->
+        <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+        <PathMap>$(MSBuildThisFileDirectory)=/src/</PathMap>
+        <PathMap Condition="'$(ArtifactsPath)' != ''">$(ArtifactsPath)=/build,$(PathMap)</PathMap>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <DebugType>embedded</DebugType>
+        <Version>0.2.0-preview.2</Version>
+        <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
+        <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    </PropertyGroup>
+</Project>

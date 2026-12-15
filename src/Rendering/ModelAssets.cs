@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+using System.Runtime.InteropServices;
+using ShiftAtMidnight.AvatarMod.Models;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
+
+namespace ShiftAtMidnight.AvatarMod.Rendering;
+
+// Created and disposed on the Unity thread. One copy of each asset per active model ID.
+internal sealed class ModelAssets : IDisposable
+{
+    private readonly List<Object> owned = new();
+    private readonly List<(int Node, int[] Bones, Mesh Mesh, Material[] Materials)> groups = new();
+    public readonly Part[] Parts;
+
+    public ModelAssets(Model data)
+    {
+        Parts = data.Nodes;
+        try
+        {
+            var textures = data.Maps.Select(map => Own(MakeTexture(map))).ToArray();
+            var materials = data.Materials.Select(m => MakeMaterial(m, textures)).ToArray();
+            foreach (var group in data.Groups)
+            {
+                var mesh = MakeMesh(group);
+                groups.Add((group.Node, group.Bones, mesh,
+                    group.Sections.Select(section => materials[section.Material]).ToArray()));
+            }
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
+
+    private T Own<T>(T resource) where T : Object
+    {
+        owned.Add(resource);
+        return resource;
+    }
+
+    public static unsafe Texture2D MakeTexture(Map map)
+    {
+        if (map.Width > SystemInfo.maxTextureSize || map.Height > SystemInfo.maxTextureSize)
+            throw new InvalidDataException("Texture exceeds this GPU's maximum size");
+        var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+        try
+        {
+            // Unity 6's byte[] overload relies on a ReadOnlySpan<T> method stripped from IL2CPP.
+            // The generated binding consumes this pinned span synchronously and retains no pointer.
+            fixed (byte* bytes = map.Encoded)
+            {
+                var data = new UnityEngine.Bindings.ManagedSpanWrapper(bytes, map.Encoded.Length);
+                if (!ImageConversion.LoadImage_Injected(texture.GetCachedPtr(), ref data, true) ||
+                    texture.width != map.Width || texture.height != map.Height)
+                    throw new InvalidDataException("Unable to decode VRM texture");
+            }
+            return texture;
+        }
+        catch { Object.Destroy(texture); throw; }
+    }
+
+    private Material MakeMaterial(Finish m, Texture2D[] textures)
+    {
+        const string shaderName = "Universal Render Pipeline/Lit";
+        var shader = Shader.Find(shaderName);
+        if (!shader || !shader.isSupported) throw new InvalidDataException("Shader not available: " + shaderName);
+        var mat = Own(new Material(shader));
+        var c = m.Color;
+        var uv = m.TilingOffset;
+        if (m.Texture >= 0)
+        {
+            string prop = mat.HasProperty("_BaseMap") ? "_BaseMap" : "_MainTex";
+            if (!mat.HasProperty(prop)) throw new InvalidDataException("Shader has no base map: " + shaderName);
+            mat.SetTexture(prop, textures[m.Texture]);
+            mat.SetTextureScale(prop, new Vector2(uv[0], uv[1]));
+            mat.SetTextureOffset(prop, new Vector2(uv[2], uv[3]));
+        }
+        mat.SetColor(mat.HasProperty("_BaseColor") ? "_BaseColor" : "_Color", new Color(c[0], c[1], c[2], c[3]));
+        void Float(string property, float value) { if (mat.HasProperty(property)) mat.SetFloat(property, value); }
+        Float("_Smoothness", 0.12f);
+        Float("_Cull", m.DoubleSided ? 0 : 2);
+        if (m.Mode == SurfaceMode.Cutout)
+        {
+            mat.EnableKeyword("_ALPHATEST_ON");
+            Float("_AlphaClip", 1);
+            Float("_Cutoff", m.Cutoff);
+            mat.renderQueue = (int)RenderQueue.AlphaTest;
+        }
+        if (m.Mode == SurfaceMode.Transparent)
+        {
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            Float("_Surface", 1);
+            Float("_ZWrite", 0);
+            Float("_SrcBlend", (float)BlendMode.SrcAlpha);
+            Float("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            mat.renderQueue = (int)RenderQueue.Transparent;
+        }
+        return mat;
+    }
+
+    private unsafe Mesh MakeMesh(Group g)
+    {
+        var mesh = Own(new Mesh());
+        if (g.Vertices.Length / 3 > ushort.MaxValue) mesh.indexFormat = IndexFormat.UInt32;
+        mesh.vertices = MemoryMarshal.Cast<float, Vector3>(g.Vertices.AsSpan()).ToArray();
+        mesh.normals = MemoryMarshal.Cast<float, Vector3>(g.Normals.AsSpan()).ToArray();
+        mesh.uv = MemoryMarshal.Cast<float, Vector2>(g.UV.AsSpan()).ToArray();
+        mesh.subMeshCount = g.Sections.Length;
+        for (int i = 0; i < g.Sections.Length; ++i) mesh.SetTriangles(g.Sections[i].Triangles, i);
+
+        // In this Unity 6 build the managed Span<T> accessors are stripped. These are
+        // the generated Unity bindings for the validated, pinned arrays, element counts only.
+        if (g.Bones.Length > 0)
+        {
+            fixed (float* matrices = g.InverseBind)
+            fixed (byte* counts = g.Counts)
+            fixed (Influence* weights = g.Weights)
+            {
+                Mesh.SetBindposesFromScript_NativeArray_Injected(mesh.GetCachedPtr(), (IntPtr)matrices, g.Bones.Length);
+                Mesh.InternalSetBoneWeights_Injected(mesh.GetCachedPtr(), (IntPtr)counts, g.Counts.Length,
+                    (IntPtr)weights, g.Weights.Length);
+            }
+        }
+        return mesh;
+    }
+
+    public (Transform[] Nodes, Dictionary<BoneSlot, Transform> Slots) Instantiate(Transform parent, int layer)
+    {
+        var nodes = new Transform[Parts.Length];
+        var target = new Dictionary<BoneSlot, Transform>();
+        for (int i = 0; i < nodes.Length; i++)
+        {
+            var part = Parts[i];
+            var t = new GameObject(part.BoneSlot.ToString()).transform;
+            nodes[i] = t;
+            t.gameObject.layer = layer;
+            t.SetParent(i == 0 ? parent : nodes[part.Parent], false);
+            var p = part.Pose;
+            t.localPosition = new Vector3(p[0], p[1], p[2]);
+            t.localRotation = new Quaternion(p[3], p[4], p[5], p[6]);
+            t.localScale = new Vector3(p[7], p[8], p[9]);
+            if (part.BoneSlot != BoneSlot.None) target.Add(part.BoneSlot, t);
+        }
+        AddRenderers(nodes);
+        return (nodes, target);
+    }
+
+    private void AddRenderers(Transform[] transforms)
+    {
+        foreach (var g in groups)
+        {
+            var go = transforms[g.Node].gameObject;
+            Renderer renderer;
+            if (g.Bones.Length > 0)
+            {
+                var skin = go.AddComponent<SkinnedMeshRenderer>();
+                skin.sharedMesh = g.Mesh;
+                skin.bones = g.Bones.Select(b => transforms[b]).ToArray();
+                skin.updateWhenOffscreen = true;
+                renderer = skin;
+            }
+            else
+            {
+                go.AddComponent<MeshFilter>().sharedMesh = g.Mesh;
+                renderer = go.AddComponent<MeshRenderer>();
+            }
+            renderer.sharedMaterials = g.Materials;
+        }
+    }
+
+    public void Dispose()
+    {
+        for (int i = owned.Count - 1; i >= 0; --i) if (owned[i]) Object.Destroy(owned[i]);
+        owned.Clear();
+    }
+}

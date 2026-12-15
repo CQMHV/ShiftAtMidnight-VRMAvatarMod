@@ -1,0 +1,58 @@
+# Shift At Midnight Avatar Mod
+
+[English](README.md) · [模型文件规范](docs/Models.md) · [游玩说明](docs/Play.txt)
+
+这是《Shift At Midnight》Windows x64 专用换装模组。按 **F8** 选择自己的 VRM 1.0 模型，也可以为缺少模型的队友设置本地回退外观。
+
+**当前为预览版。** 加载器已在游戏主菜单中验证过蒙皮渲染和弯肘。选模、角色跟随和回退经过离线 IL2CPP 模拟测试，尚未完成真实多人联机验证。游戏端沿用 URP/Lit，未实现完整 MToon 光照及描边、动态表情、视线、约束和头发物理。
+
+## 安装和选模
+
+1. 先确认游戏的 BepInEx 6 IL2CPP 可以正常工作。关闭游戏。如果装过其他测试版，请将其整个模组目录移出 `BepInEx/plugins`，保留自己的模型。
+2. 解压文件名以 `win-x64.zip` 结尾的游玩包，把其中的 `BepInEx` 文件夹合并到 `ShiftAtMidnight.exe` 所在目录。
+3. 将自带贴图的 VRM 1.0 文件放进下面的 `Models` 文件夹。游玩包不含模型。
+4. 进入游戏后按 **F8 → 我的模型 → 选中模型 → 使用这个模型**。更换文件后点“重新扫描”。如果原先用的是测试版，需要重新选择外观。
+
+```text
+BepInEx/
+└── plugins/
+    └── ShiftAtMidnight-AvatarMod/
+        ├── ShiftAtMidnight.AvatarMod.dll
+        ├── LICENSE
+        └── Models/
+            └── Avatar.vrm
+```
+
+直接使用文件时，内容相同的模型会得到相同的自动 ID。改名不影响 ID。如需自定义标识，可以给每个模型单独建一个子目录，旁边放一份 [avatar.json](docs/Models.md)。
+
+## 联机如何显示
+
+默认开启“同步标识”。模组仅在 Steam 大厅成员数据中写入本局角色编号和模型 ID，或清除标记。不会发送模型文件。队友需要安装同一版本的模组，并在自己电脑上准备好对应模型。
+
+| 情况 | 本地显示 |
+| --- | --- |
+| 对方明确选择游戏原版 | 原版 |
+| 对方的模型 ID 在本地可用 | 本地相同 ID 的模型 |
+| 缺少模型，指定了个人回退 | 使用个人选项。明确选择原版或指定模型不可用时显示原版 |
+| 缺少模型，个人设置为跟随全局 | 全局回退。不可用时显示原版 |
+| 没有匹配到队友身份 | 全局回退。不可用时显示原版 |
+
+关闭同步后，不再向其他玩家公布自己的模型 ID。其他玩家仍可能按自己的全局回退设置显示你。个人回退和 Steam ID 的对应关系只保存在本地配置 `BepInEx/config/shiftatmidnight.avatarmod.json` 中。
+
+若 F8 无反应，检查目录层级和 `BepInEx/LogOutput.log`。卸载时退出游戏，将模组整个目录移出插件目录，妥善保管其中的模型。
+
+## 构建与测试
+
+使用 PowerShell 7、.NET 9 SDK 和 .NET 6 目标框架引用包。完整构建需要本地游戏已生成的 BepInEx 互操作程序集。测试环境为 Unity 6000.0.69f1 和 BepInEx 6.0.0-be.788。
+
+```powershell
+# 无需游戏和任何私人模型即可执行测试
+dotnet run --project tests/CoreTests.csproj -c Release
+
+# 生成单个 DLL，测试通过后打出游玩包和源码包
+./build.ps1 -BepInEx 'D:\Games\ShiftAtMidnight\BepInEx' -Package
+```
+
+加上 `-TestVrm 'D:\Models\Avatar.vrm'` 可额外检查自己的本地模型。脚本不会将它打包。默认压缩包输出到 `artifacts/packages/`，不会安装、提交或发布任何内容。
+
+代码采用 [AGPL-3.0-only](LICENSE)。模型的许可独立于模组。

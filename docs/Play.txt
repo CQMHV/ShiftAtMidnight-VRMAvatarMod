@@ -1,0 +1,44 @@
+Shift At Midnight Avatar Mod  |  Windows x64
+简体中文  /  English below
+
+安装前
+需要已经能工作的 BepInEx 6 IL2CPP。本包不含加载器或模型。
+请准备一个来源可信、贴图内嵌的 VRM 1.0 文件。无需安装 Unity。
+
+1. 退出游戏，解压本包，打开 ShiftAtMidnight.exe 所在的文件夹。
+2. 如果已装过其他测试版，请把它的模组文件夹移出 BepInEx\plugins。
+   在 plugins 内改名仍可能同时加载两个版本。请保管好自己的模型。
+3. 将压缩包内的 BepInEx 文件夹复制到游戏目录，与同名文件夹合并。
+   请确认下面这个文件存在。
+   BepInEx\plugins\ShiftAtMidnight-AvatarMod\ShiftAtMidnight.AvatarMod.dll
+4. 把自己的 .vrm 文件放在 DLL 旁边的 Models 文件夹内。
+5. 启动游戏，按 F8，点“我的模型”，选中模型后点“使用这个模型”。
+   游戏运行时新加的文件，点“重新扫描”即可加载。再按 F8 关闭菜单。
+
+联机
+每位玩家都要安装模组。默认开启“同步标识”，仅分享角色编号和模型 ID。
+要看到队友选择的模型，自己也要有同一份文件或相同 ID 的本地模型。
+缺少模型时可设“全局回退”，也能点某位队友单独指定。没有可用选项时显示原版。
+如需自定义 ID，给模型单独建一个子文件夹，放一个 .vrm 和一个 UTF-8 的 avatar.json。
+示例内容为 {"id":"studio.name"}。不同模型请使用不同 ID。
+
+排查和卸载
+F8 没反应时先检查目录是否多套了一层，再查看 BepInEx\LogOutput.log。
+菜单有模型但第一人称看不到全身时，请让队友从第三人称确认。
+退出游戏后将 ShiftAtMidnight-AvatarMod 文件夹移出 plugins 即可停用。
+配置保存在 BepInEx\config\shiftatmidnight.avatarmod.json。
+
+English
+1. Close the game. Use a working BepInEx 6 IL2CPP installation for Windows x64.
+2. Move any previous avatar test plug-in outside BepInEx\plugins. Keep your own models.
+3. Extract the archive and merge its BepInEx folder into the folder containing ShiftAtMidnight.exe.
+4. Put a trusted, self-contained VRM 1.0 file in BepInEx\plugins\ShiftAtMidnight-AvatarMod\Models.
+5. Press F8, choose My model, select the avatar and click Wear this model. Use Refresh after adding files.
+6. Sharing is on by default. Teammates need the mod and a local matching avatar. No files are sent.
+   Configure a default or per-player fallback in F8. To assign an ID, put one VRM and an avatar.json
+   containing {"id":"studio.name"} in a dedicated subfolder.
+7. To disable the mod, close the game and move its entire folder outside plugins.
+   Preferences are stored in BepInEx\config\shiftatmidnight.avatarmod.json.
+
+The mod is distributed under AGPL-3.0-only. See LICENSE in the plug-in folder.
+The corresponding code is in the matching source ZIP. Models are supplied separately.

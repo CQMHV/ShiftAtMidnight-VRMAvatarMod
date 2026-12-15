@@ -1,0 +1,313 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+using ShiftAtMidnight.AvatarMod.Models;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using static ShiftAtMidnight.AvatarMod.UI.Board;
+
+namespace ShiftAtMidnight.AvatarMod.UI;
+
+internal sealed class Wardrobe(Session session) : IDisposable
+{
+    private enum Target { Mine, Default, Peer }
+    private const int PageSize = 5;
+    private Target target;
+    private ulong peer;
+    private string selected;
+    private int page, peerPage;
+    private Board board;
+    private bool open, locker, dirty = true, wasVisible, hadCursorPermission, ownsCursor;
+    private CursorLockMode previousLock;
+    private PlayerManager local;
+    private int lastLayout;
+    private Catalog visibleCatalog;
+    private Selections Settings => session.Prefs;
+    private bool Zh => Settings.Language == "zh";
+    private string L(string english, string chinese) => Zh ? chinese : english;
+    private Peer CurrentPeer => session.Peers.FirstOrDefault(p => p.Id == peer);
+    private string ActiveChoice => target switch
+    {
+        Target.Mine => Settings.Mine,
+        Target.Default => Settings.Default,
+        _ => Settings.Players.TryGetValue(peer, out var id) ? id : null
+    };
+
+    public void Update()
+    {
+        var client = ClientPlayer.Instance;
+        var player = client ? client.playerMan : null;
+        bool nowLocker = player && player.customizablesMenuOpen;
+        if (open && ((locker && !nowLocker) || local != player)) Close();
+        if (nowLocker != locker) { locker = nowLocker; dirty = true; }
+        var keyboard = Keyboard.current;
+        if (keyboard != null && keyboard.f8Key.wasPressedThisFrame)
+        {
+            if (open) Close(); else Open(player);
+        }
+        else if (open && keyboard != null && keyboard.escapeKey.wasPressedThisFrame) Close();
+
+        if (open)
+        {
+            if (ownsCursor)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+            if (target == Target.Peer && CurrentPeer == null) Focus(Target.Default);
+            if (visibleCatalog != session.Library)
+            {
+                visibleCatalog = session.Library;
+                Focus(target, peer);
+            }
+            var layout = new HashCode();
+            layout.Add(session.Library);
+            layout.Add(session.Scanning);
+            layout.Add(session.Sync.Connected);
+            layout.Add(session.Unresolved);
+            layout.Add(session.LastError);
+            foreach (var p in session.Peers) { layout.Add(p.Id); layout.Add(p.Label); layout.Add(p.Announced); layout.Add(p.Shown); }
+            int key = layout.ToHashCode();
+            if (key != lastLayout) { dirty = true; lastLayout = key; }
+        }
+        if (dirty || (board != null && !board.Alive))
+        {
+            board?.Dispose();
+            board = null;
+            dirty = false;
+            if (open) Draw();
+            else if (locker)
+            {
+                board = new Board(1200, 720, false);
+                board.Button(L("F8   MODELS", "F8   角色模型"), 984, 22, 183, 44, () => Open(player), true);
+            }
+            return;
+        }
+        board?.Poll();
+    }
+
+    private void Open(PlayerManager player)
+    {
+        local = player;
+        previousLock = Cursor.lockState;
+        wasVisible = Cursor.visible;
+        // The locker and pause menu own their cursor. Never restore their old
+        // state after the game has closed them or loaded a different player.
+        ownsCursor = !locker && (!local || !local.paused);
+        if (ownsCursor && local)
+        {
+            hadCursorPermission = local.dontAllowLockCursor;
+            local.dontAllowLockCursor = true;
+        }
+        open = true;
+        peerPage = 0;
+        Focus(Target.Mine);
+    }
+
+    private void Close()
+    {
+        if (open && ownsCursor)
+        {
+            if (local) local.dontAllowLockCursor = hadCursorPermission;
+            Cursor.lockState = previousLock;
+            Cursor.visible = wasVisible;
+        }
+        open = false;
+        local = null;
+        dirty = true;
+    }
+
+    private void Focus(Target next, ulong id = 0)
+    {
+        target = next;
+        peer = id;
+        selected = ActiveChoice;
+        var choices = Options();
+        page = Math.Max(0, choices.IndexOf(selected)) / PageSize;
+        dirty = true;
+    }
+
+    private List<string> Options()
+    {
+        var choices = new List<string>();
+        if (target == Target.Peer) choices.Add(null);
+        choices.Add("");
+        choices.AddRange(session.Library.Models.Select(m => m.ModelId));
+        return choices;
+    }
+
+    private void Commit()
+    {
+        if (target == Target.Mine) Settings.Mine = selected;
+        else if (target == Target.Default) Settings.Default = selected;
+        else if (selected == null) Settings.Players.Remove(peer);
+        else Settings.Players[peer] = selected;
+        Save();
+    }
+
+    private void Save() { session.Changed(); dirty = true; }
+
+    private string Name(string modelId)
+    {
+        if (modelId == null) return L("Use default", "跟随全局");
+        if (modelId == "") return L("Game original", "游戏原版");
+        return session.Library.Find(modelId)?.Info.Name ?? L("Missing ", "本地缺少 ") + modelId;
+    }
+
+    private void Draw()
+    {
+        var b = board = new Board(1112, 648, true);
+        b.Box(0, 0, 1112, 648, Ink);
+        b.Box(0, 0, 1112, 4, Gold);
+        b.Box(0, 4, 1112, 76, Board.Panel);
+        b.Box(26, 26, 8, 32, Gold);
+        b.Box(38, 26, 8, 21, Gold);
+        b.Box(50, 26, 8, 32, Gold);
+        b.Label("SHIFT AT MIDNIGHT", 74, 10, 315, 26, 14, Gold, TextAnchor.MiddleLeft, true);
+        b.Label("AVATAR MOD", 73, 30, 315, 40, 25, Cream, TextAnchor.MiddleLeft, true);
+        b.Label(session.Sync.Connected ? L("STEAM LOBBY", "Steam 大厅已连接") : L("LOCAL", "本地模式"),
+            397, 21, 154, 40, 14, session.Sync.Connected ? Mint : Muted, TextAnchor.MiddleRight, true);
+        b.Button(Settings.Share ? L("Share ID   ON", "同步标识   开") : L("Share ID   OFF", "同步标识   关"),
+            570, 22, 156, 40, () => { Settings.Share = !Settings.Share; Save(); });
+        b.Button(Zh ? "English" : "中文", 736, 22, 92, 40, () => { Settings.Language = Zh ? "en" : "zh"; Save(); });
+        b.Button(session.Scanning ? L("Scanning", "扫描中") : L("Refresh", "重新扫描"), 838, 22, 115, 40, session.Refresh);
+        b.Button(L("Close  F8", "关闭  F8"), 963, 22, 124, 40, Close);
+        b.Box(261, 96, 1, 483, Line);
+        b.Box(726, 96, 1, 483, Line);
+        DrawPlayers(b);
+        DrawOptions(b);
+        DrawDetails(b);
+        b.Box(0, 597, 1112, 1, Line);
+        string footer = target == Target.Mine
+            ? L("Shares your match slot and model ID only. Matching IDs use your local version.",
+                "仅同步本局角色编号和模型 ID。队友装有相同 ID 的模型时，会看到自己电脑上的版本。")
+            : L("Local only. A matching model always takes priority over your fallback.",
+                "仅对你生效。若本地存在队友正在使用的模型，优先显示该模型。");
+        if (session.Unresolved > 0)
+            footer = L("Unmatched players use the global fallback, then the game original. Check mod versions and sharing.",
+                "未匹配的队友先用全局回退，再用原版。请确认双方版本一致并开启同步。");
+        bool error = session.LastError.Length > 0 || session.Library.Issues.Count > 0;
+        if (session.LastError.Length > 0) footer = session.LastError;
+        else if (session.Library.Conflicts.Count > 0)
+            footer = L("Duplicate ID · Keep one file and refresh · ", "ID 冲突，请只保留一份文件后重新扫描 · ") + session.Library.Conflicts[0];
+        else if (session.Library.Issues.Count > 0) footer = session.Library.Issues[0];
+        // A long ID can be truncated in a list row. Keep the entire key readable here.
+        string inspected = target == Target.Peer ? CurrentPeer.Announced : selected;
+        bool fullId = !error && inspected is { Length: > 0 };
+        b.Label(footer, 25, fullId ? 598 : 605, 875, fullId ? 24 : 34, 15, error ? Red : Muted);
+        if (fullId)
+            b.Label((target == Target.Peer ? L("Peer model ID   ", "队友模型 ID   ") : L("Model ID   ", "模型 ID   ")) +
+                inspected, 25, 621, 1058, 22, 12, Mint);
+        b.Label(L("LOCAL FILES   ", "本地文件   ") + session.Library.Models.Count, 906, 605, 180, 34, 14, Muted, TextAnchor.MiddleRight, true);
+    }
+
+    private void DrawPlayers(Board b)
+    {
+        void Row(float y, string title, string value, Target which, ulong id = 0)
+        {
+            bool focus = which == target && id == peer;
+            b.Hit(18, y, 226, 60, () => Focus(which, id), focus ? Active : Board.Panel, Hover);
+            if (focus) b.Box(18, y, 4, 60, Gold);
+            b.Label(title, 33, y + 4, 198, 27, 17, Cream, TextAnchor.MiddleLeft, true);
+            b.Label(value, 33, y + 29, 198, 25, 14, focus ? Mint : Muted);
+        }
+        b.Label(L("YOUR APPEARANCE", "我的外观"), 24, 94, 211, 32, 14, Muted, TextAnchor.MiddleLeft, true);
+        Row(132, L("My model", "我的模型"), Name(Settings.Mine), Target.Mine);
+        b.Label(L("MISSING MODELS", "缺失模型时显示"), 24, 204, 220, 32, 14, Muted, TextAnchor.MiddleLeft, true);
+        Row(241, L("Default fallback", "全局回退"), Name(Settings.Default), Target.Default);
+        var players = session.Peers;
+        int pages = Math.Max(1, (players.Count + 2) / 3);
+        peerPage = Math.Min(peerPage, pages - 1);
+        b.Label(L("TEAMMATES", "队友") + "   " + players.Count, 24, 312, 148, 32, 14, Muted, TextAnchor.MiddleLeft, true);
+        if (pages > 1)
+        {
+            b.Button("<", 174, 314, 31, 28, () => { peerPage = (peerPage + pages - 1) % pages; dirty = true; });
+            b.Button(">", 211, 314, 31, 28, () => { peerPage = (peerPage + 1) % pages; dirty = true; });
+        }
+        int i = 0;
+        foreach (var p in players.Skip(peerPage * 3).Take(3))
+        {
+            bool missing = p.Announced != "" && (!session.Library.Has(p.Announced) || session.Failed.Contains(p.Announced));
+            Row(351 + i++ * 68, string.IsNullOrWhiteSpace(p.Label) ? p.Id.ToString() : p.Label,
+                (missing ? L("Fallback · ", "回退 · ") : "") + Name(p.Shown), Target.Peer, p.Id);
+        }
+        if (players.Count == 0) b.Label(L("Teammates appear here during a shift.", "进入联机班次后，可在此为每位队友指定回退模型。"),
+            25, 351, 204, 100, 16, Muted, TextAnchor.UpperLeft, false, true);
+    }
+
+    private void DrawOptions(Board b)
+    {
+        var list = Options();
+        int pages = (list.Count + PageSize - 1) / PageSize;
+        page = Math.Clamp(page, 0, pages - 1);
+        if (!list.Contains(selected)) selected = "";
+        string title = target switch
+        {
+            Target.Mine => L("Choose your model", "选择我的模型"),
+            Target.Default => L("Default fallback", "选择全局回退模型"),
+            _ => L("Fallback · ", "个人回退 · ") + CurrentPeer.Label
+        };
+        b.Label(title, 285, 94, 425, 44, 23, Cream, TextAnchor.MiddleLeft, true);
+        string subtitle = target == Target.Peer ? "Steam " + peer + "   /   " + Name(CurrentPeer.Announced) :
+            L("Current · ", "已选择 · ") + Name(ActiveChoice);
+        b.Label(subtitle, 286, 134, 416, 28, 15, Muted);
+        for (int k = 0; k < PageSize && page * PageSize + k < list.Count; k++)
+        {
+            var key = list[page * PageSize + k];
+            var item = session.Library.Find(key);
+            int y = 174 + k * 72;
+            bool chosen = selected == key;
+            b.Hit(283, y, 421, 64, () => { selected = key; dirty = true; }, chosen ? Active : Board.Panel, Hover);
+            if (chosen) b.Box(283, y, 4, 64, Gold);
+            b.Portrait(item, 295, y + 8, 48, key == null ? "=" : item == null ? "G" : "#");
+            b.Label(Name(key), 357, y + 5, 240, 29, 18, Cream, TextAnchor.MiddleLeft, true);
+            b.Label(item == null ? (key == null ? Name(Settings.Default) : "Shift At Midnight") :
+                key, 357, y + 33, 248, 24, 14, Muted);
+            if (key == ActiveChoice) b.Label(L("IN USE", "已选"), 606, y + 14, 84, 36, 14, Mint, TextAnchor.MiddleRight, true);
+        }
+        if (session.Library.Models.Count == 0 && !session.Scanning)
+            b.Label(L("Put .vrm files in the Models folder next to the plug-in and press Refresh.",
+                "把 .vrm 文件放到插件旁的 Models 文件夹，再点击“重新扫描”。"),
+                289, 337, 397, 100, 17, Muted, TextAnchor.UpperLeft, false, true);
+        if (pages > 1)
+        {
+            void Step(int by) { page = (page + by + pages) % pages; selected = list[page * PageSize]; dirty = true; }
+            b.Button("<", 284, 537, 54, 36, () => Step(-1));
+            b.Label($"{page + 1}  /  {pages}", 341, 537, 302, 36, 16, Muted, TextAnchor.MiddleCenter);
+            b.Button(">", 650, 537, 54, 36, () => Step(1));
+        }
+    }
+
+    private void DrawDetails(Board b)
+    {
+        var item = session.Library.Find(selected);
+        b.Portrait(item, 780, 101, 280, selected == null ? "=" : item == null ? "G" : "#");
+        b.Label(Name(selected), 754, 389, 332, 37, 22, Cream, TextAnchor.MiddleLeft, true);
+        string byline = item == null ? selected == null ? Name(Settings.Default) : "Shift At Midnight" :
+            string.Join("   /   ", new[] { item.Info.Author, item.Info.Version }.Where(x => x.Length > 0));
+        b.Label(byline, 754, 424, 330, 27, 15, Mint);
+        if (item != null)
+        {
+            b.Label(item.Info.Triangles.ToString("N0") + L(" tris   ·   ", " 三角面   ·   ") + item.Info.Draws + L(" sections", " 子网格"),
+                754, 450, 330, 26, 15, Muted);
+            b.Label(item.Info.Description, 754, 479, 330, 46, 15, Muted, TextAnchor.UpperLeft, false, true);
+        }
+        else b.Label(selected == null ? L("Follow your default if this teammate's model is missing.",
+            "缺少这位队友的模型时，跟随你的全局回退设置。") :
+            L("Use the original in-game character.", "显示游戏自带的角色外观。"), 754, 459, 325, 63, 16, Muted, TextAnchor.UpperLeft, false, true);
+        if (selected != null && session.Failed.Contains(selected))
+            b.Label(L("Load failed · refresh to retry", "加载失败，请重新扫描"), 755, 532, 328, 47, 16, Red, TextAnchor.MiddleCenter, true);
+        else if (selected == ActiveChoice)
+        {
+            b.Box(753, 532, 333, 47, Tile);
+            b.Label(L("Selected", "已选择"), 753, 532, 333, 47, 17, Mint, TextAnchor.MiddleCenter, true);
+        }
+        else b.Button(target == Target.Mine ? L("Wear this model", "使用这个模型") : L("Set fallback", "设为回退选项"),
+            753, 532, 333, 47, Commit, true);
+    }
+
+    public void Dispose()
+    {
+        Close();
+        board?.Dispose();
+        board = null;
+    }
+}

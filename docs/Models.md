@@ -1,0 +1,43 @@
+# Local avatar files / 本地模型文件
+
+[English guide](../README.md) · [中文说明](../README.zh-CN.md)
+
+## Single file / 直接使用
+
+Drop a self-contained VRM 1.0 file into the plug-in's `Models/` folder. Subdirectories are scanned. With no manifest, the ID is `vrm.` followed by the lowercase SHA-256 digest of the complete file. Renaming the file leaves this ID unchanged. Editing or re-exporting it usually changes the ID.
+
+把贴图内嵌的 VRM 1.0 文件放到模组目录下的 `Models/`。支持子目录。没有清单时，模组根据整份文件内容生成 ID。改文件名不影响自动 ID，重新导出通常会改变它。
+
+## Custom ID / 自定义标识
+
+```text
+Models/
+├── Solo.vrm
+└── NightClerk/
+    ├── Avatar.vrm
+    └── avatar.json
+```
+
+```json
+{
+    "id": "studio.night-clerk",
+    "model": "Avatar.vrm"
+}
+```
+
+- Use one VRM per manifest directory. Store the JSON as UTF-8 without a BOM, up to 64 KiB. A manifest applies only to its own directory.
+- `id` is required. Use 3–96 characters, with at least two dot-separated segments. Use lowercase ASCII letters, digits and internal hyphens. Empty segments and leading or trailing hyphens are invalid.
+- `model` is optional. If present it must match the filename exactly, including case. Paths and URLs are not accepted.
+- Duplicate local IDs are excluded from selection. The same ID on two computers selects each player's local file. No file transfer or content comparison takes place for custom IDs.
+
+每份清单和一个 VRM 放在同一文件夹。使用 UTF-8 无 BOM 文本，清单上限为 64 KiB，只作用于当前目录。`id` 必填，长度为 3 至 96 个字符。至少有一个点号，各段可用小写英文字母、数字和段内短横线。不能出现空段。`model` 可以省略，填写时须与文件名大小写完全一致，不接受路径或网址。
+
+若多个文件共用一个本地 ID，冲突文件都无法选择。修正后点击“重新扫描”。两台电脑上相同的自定义 ID 只代表双方约定，模组不会比较内容或传输模型。请避免在 ID 中包含个人信息。
+
+## Preview limits / 预览版支持范围
+
+The loader reads the binary glTF container and VRMC_vrm 1.0 humanoid mapping. Use triangle lists, normals, embedded PNG/JPEG textures, the first UV set and at most four influences per vertex. It reads the base color and alpha settings, including those of MToon materials, and renders them using the game's URP/Lit shader.
+
+Use a trusted local model. External resources, compressed geometry, sparse base geometry, rotated texture transforms and additional UV sets are outside this preview. Dynamic morph targets, special MToon effects and spring physics are not evaluated. A thumbnail alone does not guarantee the body can be loaded.
+
+加载器读取 VRM 1.0 的人形骨骼映射。推荐使用三角形列表、法线、内嵌 PNG 或 JPEG 贴图、第一组 UV，每顶点最多四个骨骼权重。模型主色、主贴图、透明和双面设置由游戏的 URP/Lit 渲染。只使用可信模型。暂不支持外部资源、压缩网格、稀疏基础几何、旋转纹理变换、额外 UV 通道、动态形态、MToon 特效或弹簧骨骼。能看到缩略图只表示元数据可读。

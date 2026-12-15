@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+using ShiftAtMidnight.AvatarMod.Models;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
+
+namespace ShiftAtMidnight.AvatarMod.Rendering;
+
+internal sealed class AvatarView : IDisposable
+{
+    private readonly GameObject anchor;
+    private readonly SkinnedMeshRenderer source;
+    private readonly List<(Renderer Part, bool Suppressed)> original = new();
+    private readonly List<(Transform From, Transform To, Quaternion Offset)> links = new();
+    private readonly List<Arm> arms = new();
+    private readonly List<Leg> legs = new();
+    private readonly Transform srcHip, dstHip;
+    private bool hiding;
+    public string ModelId { get; }
+    public bool Alive => anchor && source && srcHip && dstHip;
+
+    public AvatarView(ThirdPersonManager owner, ModelAssets model, string modelId)
+    {
+        ModelId = modelId;
+        var body = owner.bodyAnim.transform;
+        var shell = body.Find("PlayerJumpsuit");
+        if (!shell) throw new InvalidDataException("Missing PlayerJumpsuit on the third-person model");
+        source = shell.GetComponent<SkinnedMeshRenderer>();
+        if (!source || !source.sharedMesh) throw new InvalidDataException("No skinned player body");
+        anchor = new GameObject(ModInfo.Title);
+        anchor.SetActive(false);
+        try
+        {
+            anchor.transform.SetParent(body, false);
+            var (nodes, target) = model.Instantiate(anchor.transform, shell.gameObject.layer);
+            var bones = source.bones;
+            var bind = ReadBindPose(source.sharedMesh, bones.Length);
+            var skeleton = new Dictionary<string, (Transform Node, Matrix4x4 Bind)>();
+            var meshToBody = body.worldToLocalMatrix * shell.localToWorldMatrix;
+            for (int i = 0; i < bones.Length; i++)
+                if (bones[i]) skeleton[bones[i].name] = (bones[i], meshToBody * bind[i].inverse);
+
+            var rest = new Dictionary<BoneSlot, Matrix4x4>();
+            var driven = new Dictionary<BoneSlot, Transform>();
+            foreach (var slot in target.Keys)
+            {
+                string name = "mixamorig:" + (slot switch
+                {
+                    BoneSlot.Chest => target.ContainsKey(BoneSlot.UpperChest) ? "Spine1" : "Spine2",
+                    BoneSlot.UpperChest => "Spine2",
+                    BoneSlot.LeftToes => "LeftToeBase",
+                    BoneSlot.RightToes => "RightToeBase",
+                    _ => slot.ToString()
+                });
+                if (!skeleton.TryGetValue(name, out var bone)) throw new InvalidDataException("Missing source bone " + name);
+                rest.Add(slot, bone.Bind);
+                driven.Add(slot, bone.Node);
+            }
+            srcHip = driven[BoneSlot.Hips];
+            dstHip = target[BoneSlot.Hips];
+            float hipHeight = body.InverseTransformPoint(dstHip.position).y;
+            float scale = rest[BoneSlot.Hips].m13 / hipHeight;
+            if (!(scale > 0) || !float.IsFinite(scale)) throw new InvalidDataException("Place the root at ground level");
+            anchor.transform.localScale = Vector3.one * scale;
+
+            // Compute offsets from the game's bind pose, never the animation at the time of switching.
+            // The target is traversed parent first, even when the source has an extra spine bone.
+            var aim = new Dictionary<BoneSlot, BoneSlot>();
+            void Chain(BoneSlot a, BoneSlot b, BoneSlot c)
+            {
+                aim.Add(a, b);
+                aim.Add(b, c);
+                // Foot placement follows the floor. Preserve the animated elbow bend instead
+                // of folding a longer arm to reach a different skeleton's wrist position.
+                if (c is BoneSlot.LeftFoot or BoneSlot.RightFoot)
+                    legs.Add(new Leg(target[a], target[b], target[c], driven[c]));
+            }
+            Chain(BoneSlot.LeftArm, BoneSlot.LeftForeArm, BoneSlot.LeftHand);
+            Chain(BoneSlot.RightArm, BoneSlot.RightForeArm, BoneSlot.RightHand);
+            Chain(BoneSlot.LeftUpLeg, BoneSlot.LeftLeg, BoneSlot.LeftFoot);
+            Chain(BoneSlot.RightUpLeg, BoneSlot.RightLeg, BoneSlot.RightFoot);
+            // A narrow shoulder span puts hanging sleeves inside the torso. Recover the
+            // missing half-span at the elbow, using the rig dimensions in body space.
+            var left = target[BoneSlot.LeftArm];
+            var right = target[BoneSlot.RightArm];
+            float referenceWidth = rest[BoneSlot.RightArm].m03 - rest[BoneSlot.LeftArm].m03;
+            float avatarWidth = body.InverseTransformPoint(right.position).x - body.InverseTransformPoint(left.position).x;
+            float clearance = Mathf.Max(0, (referenceWidth - avatarWidth) * .5f);
+            void AddArm(BoneSlot a, BoneSlot b, BoneSlot c, Transform other)
+            {
+                var length = (body.InverseTransformPoint(target[a].position) -
+                              body.InverseTransformPoint(target[b].position)).magnitude;
+                if (length > .0001f && clearance > 0)
+                    arms.Add(new Arm(target[a], target[b], target[c], other, dstHip,
+                        Mathf.Min(.46f, 1.25f * clearance / length)));
+            }
+            AddArm(BoneSlot.LeftArm, BoneSlot.LeftForeArm, BoneSlot.LeftHand, right);
+            AddArm(BoneSlot.RightArm, BoneSlot.RightForeArm, BoneSlot.RightHand, left);
+            for (int i = 0; i < nodes.Length; i++)
+            {
+                var slot = model.Parts[i].BoneSlot;
+                if (slot == BoneSlot.None) continue;
+                var to = nodes[i];
+                var neutral = Quaternion.Inverse(body.rotation) * to.rotation;
+                if (aim.TryGetValue(slot, out var child))
+                {
+                    var a = rest[slot];
+                    var b = rest[child];
+                    var intended = new Vector3(b.m03 - a.m03, b.m13 - a.m13, b.m23 - a.m23);
+                    var actual = body.InverseTransformDirection(target[child].position - to.position);
+                    neutral = Quaternion.FromToRotation(actual, intended) * neutral;
+                }
+                links.Add((driven[slot], to, Quaternion.Inverse(rest[slot].rotation) * neutral));
+            }
+            foreach (var name in new[] { "PlayerJumpsuit", "Player_Shirt", "Head", "Hand.L", "Hand.R" })
+            {
+                var child = body.Find(name);
+                if (child) Remember(child.GetComponent<SkinnedMeshRenderer>());
+            }
+            var hats = owner.hatObjs;
+            if (hats != null)
+                foreach (var hat in hats)
+                    if (hat) foreach (var piece in hat.GetComponentsInChildren<Renderer>(true)) Remember(piece);
+        }
+        catch { Dispose(); throw; }
+    }
+
+    private static unsafe Matrix4x4[] ReadBindPose(Mesh mesh, int expected)
+    {
+        // Unity owns this view. Copy immediately on the main thread before touching the mesh again.
+        IntPtr ptr = mesh.GetCachedPtr();
+        int n = Mesh.get_bindposeCount_Injected(ptr);
+        if (n != expected || n <= 0) throw new InvalidDataException("Player skin has inconsistent bone data");
+        IntPtr data = Mesh.GetBindposesArray_Injected(ptr);
+        if (data == IntPtr.Zero) throw new InvalidDataException("Player mesh has no bind pose");
+        return new ReadOnlySpan<Matrix4x4>((void*)data, n).ToArray();
+    }
+
+    private void Remember(Renderer part)
+    {
+        if (part && !original.Any(v => v.Part == part))
+            original.Add((part, part.forceRenderingOff));
+    }
+
+    public void Animate()
+    {
+        // The game controls visibility, including the local view, cutscenes and death.
+        bool visible = source.enabled && source.gameObject.activeInHierarchy &&
+                       (hiding || !source.forceRenderingOff) && source.shadowCastingMode != ShadowCastingMode.ShadowsOnly;
+        if (!visible)
+        {
+            if (hiding) Restore();
+            return;
+        }
+        foreach (var link in links) link.To.rotation = link.From.rotation * link.Offset;
+        dstHip.position = srcHip.position;
+        foreach (var arm in arms) arm.Adjust();
+        foreach (var leg in legs) leg.Solve();
+        if (hiding) return;
+        // Capture the original flags at the point of suppression, including after a respawn.
+        for (int i = 0; i < original.Count; i++)
+        {
+            var renderer = original[i].Part;
+            if (renderer) original[i] = (renderer, renderer.forceRenderingOff);
+        }
+        anchor.SetActive(true);
+        hiding = true;
+        foreach (var state in original) if (state.Part) state.Part.forceRenderingOff = true;
+    }
+
+    private void Restore()
+    {
+        if (anchor) anchor.SetActive(false);
+        foreach (var state in original) if (state.Part) state.Part.forceRenderingOff = state.Suppressed;
+        hiding = false;
+    }
+
+    public void Dispose()
+    {
+        try { if (hiding) Restore(); }
+        finally { if (anchor) Object.Destroy(anchor); }
+    }
+
+    private readonly struct Arm(Transform shoulder, Transform elbow, Transform wrist,
+        Transform opposite, Transform hip, float clearance)
+    {
+        public void Adjust()
+        {
+            var span = shoulder.position - opposite.position;
+            var outward = span.normalized;
+            var down = (hip.position - (shoulder.position + opposite.position) * .5f).normalized;
+            var upper = (elbow.position - shoulder.position).normalized;
+            var lower = (wrist.position - elbow.position).normalized;
+            float drop = Mathf.Clamp01(Vector3.Dot(upper, down));
+            // Avoid adding splay to lifted arms or moving a hand reaching forward.
+            float weight = drop * drop * Mathf.Clamp01(Vector3.Dot(lower, down));
+            float offset = Mathf.Min(clearance, Mathf.Max(0, .58f - Vector3.Dot(upper, outward))) * weight;
+            if (offset <= .0001f) return;
+            var handRotation = wrist.rotation;
+            shoulder.rotation = Quaternion.FromToRotation(upper, upper + outward * offset) * shoulder.rotation;
+            wrist.rotation = handRotation;
+        }
+    }
+
+    private readonly struct Leg(Transform start, Transform middle, Transform end, Transform goal)
+    {
+        public void Solve()
+        {
+            var a = start.position;
+            var ab = middle.position - a;
+            var bc = end.position - middle.position;
+            var desired = goal.position - a;
+            float len = desired.magnitude;
+            float upper = ab.magnitude, lower = bc.magnitude;
+            if (len < 0.0001f || upper < 0.0001f || lower < 0.0001f) return;
+            var heading = desired / len;
+            float reach = Mathf.Clamp(len, Mathf.Abs(upper - lower) + 0.00001f, upper + lower);
+            var bend = ab - Vector3.Dot(ab, heading) * heading;
+            var tipRotation = end.rotation;
+            if (bend.sqrMagnitude > 1e-8f)
+            {
+                float along = (reach * reach + upper * upper - lower * lower) / (2 * reach);
+                var elbow = heading * along + bend.normalized * Mathf.Sqrt(Mathf.Max(0, upper * upper - along * along));
+                start.rotation = Quaternion.FromToRotation(ab, elbow) * start.rotation;
+                middle.rotation = Quaternion.FromToRotation(end.position - middle.position,
+                    a + heading * reach - middle.position) * middle.rotation;
+            }
+            else start.rotation = Quaternion.FromToRotation(end.position - a, heading) * start.rotation;
+            end.rotation = tipRotation;
+        }
+    }
+}

@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+using ShiftAtMidnight.AvatarMod;
+using ShiftAtMidnight.AvatarMod.Models;
+using ShiftAtMidnight.AvatarMod.Networking;
+using ShiftAtMidnight.AvatarMod.Vrm;
+
+var directory = Path.Combine(Path.GetTempPath(), "ShiftAtMidnight.AvatarMod.Tests-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(directory);
+int count = 0;
+void Require(bool condition, string name)
+{
+    if (!condition) throw new Exception(name);
+    count++;
+}
+void Reject(Action action, string name)
+{
+    try { action(); }
+    catch (Exception e) when (e is InvalidDataException or IOException or OverflowException or ArgumentException)
+    { count++; return; }
+    throw new Exception("Accepted invalid " + name);
+}
+
+try
+{
+    Require(ModInfo.PreferencesFile == "shiftatmidnight.avatarmod.json", "preferences file");
+    Require(ModInfo.LobbyKey == "shiftatmidnight.avatarmod.model", "lobby key");
+    string modelId = "studio.test";
+    bool LocalOnly(string id) => id == modelId;
+    foreach (var value in new[] { "a.b", "1.v-2", "org.studio.night-clerk", "a." + new string('b', 94) })
+        Require(ModelChecks.IsModelId(value) && Identity.Decode(value) == value, "valid model ID");
+    string missing = "team.absent", other = "team.relay";
+    var prefs = new Selections { Mine = modelId, Default = modelId, Players = { { 2, other }, { 3, "" } } };
+    bool Available(string s) => s == modelId || s == other;
+    Require(prefs.Resolve(2, modelId, Available) == modelId, "exact beats personal");
+    Require(prefs.Resolve(2, missing, Available) == other, "personal override");
+    Require(prefs.Resolve(3, missing, Available) == "", "explicit stock beats global");
+    Require(prefs.Resolve(4, missing, Available) == modelId, "default");
+    Require(prefs.Resolve(2, missing, LocalOnly) == "", "missing override");
+    foreach (var invalid in new string[] { null, "", "-", "../model.vrm", "a.b/c", "bad..name", "a.-b", "a.b-",
+        ".end", "start.", "UPPER.case", "a_b.c", "a.b\n", "a.中", "a. b", "a.b\0", "label", new('z', 64), "a." + new string('b', 95) })
+    {
+        Require(prefs.Resolve(2, invalid, Available) == "" && Identity.Decode(invalid) == "", "invalid choices keep original");
+        Require(!ModelChecks.IsModelId(invalid), "invalid model id");
+    }
+    Require(Identity.Encode(prefs, _ => false) == Identity.Original, "locally missing model cannot be announced");
+    Require(prefs.Unmatched(Available) == modelId, "unknown member uses global fallback");
+    Require(prefs.Unmatched(_ => false) == "", "failed global model uses original");
+    Require(new Selections().Unmatched(Available) == "", "empty global model uses original");
+    Require(prefs.Resolve(0, missing, Available) == "", "unverified peer");
+    string settings = Path.Combine(directory, "preferences.json");
+    prefs.Save(settings);
+    prefs.Language = "zh";
+    prefs.Save(settings);
+    var loaded = Selections.Load(settings, false);
+    Require(loaded.Mine == modelId && loaded.Players[3] == "" && loaded.Language == "zh", "preferences survive atomic replace");
+
+    var room = new FakeRoom();
+    var sync = new Sync();
+    room.Values[2] = "7:" + missing;
+    room.Values[3] = "3:" + modelId;
+    sync.Tick(room, prefs, LocalOnly, 0);
+    Require(sync.Connected && room.Writes.SequenceEqual(new[] { "0:" + modelId }), "publish own slot and model ID");
+    Require(sync.Remote.Count == 2 && sync.Remote[3] == modelId, "snapshot on join");
+    Require(sync.TryMember(7, out var user) && user == 2 && !sync.TryMember(0, out _), "nonsequential player mapping");
+    room.Values[3] = "7:" + modelId;
+    sync.Tick(room, prefs, LocalOnly, 0.1);
+    Require(!sync.TryMember(7, out _), "ambiguous player");
+    foreach (var invalidClaim in new[] { "00:a.b", "0:a.b", "-1:a.b", "3:../x", "3:", "3:3:a.b", "a.b", "2147483648:a.b" })
+    {
+        room.Values[3] = invalidClaim;
+        sync.Tick(room, prefs, LocalOnly, 0.2);
+        Require(sync.Remote[3] == "" && !sync.TryMember(3, out _) && sync.TryMember(7, out _), "invalid slot announcement");
+    }
+    sync.Tick(room, prefs, LocalOnly, 1);
+    Require(room.Writes.Count == 1, "do not flood lobby");
+    room.Values[1] = "";
+    sync.Tick(room, prefs, LocalOnly, 2);
+    Require(room.Writes.Count == 1, "retry delay");
+    sync.Tick(room, prefs, LocalOnly, 6);
+    Require(room.Writes.Count == 2, "eventual republish");
+    room.Values.Remove(2);
+    room.Values[3] = "../bad";
+    prefs.Share = false;
+    sync.Tick(room, prefs, LocalOnly, 7);
+    Require(!sync.Remote.ContainsKey(2) && sync.Remote[3] == "" && room.Writes.Last() == "-", "leave and opt out");
+    room.Values.Remove(1);
+    sync.Tick(room, prefs, LocalOnly, 8);
+    Require(!sync.Connected && sync.Remote.Count == 0, "no membership");
+    room.Values[1] = "";
+    room.Values[5] = "4:" + other;
+    room.Lobby = 3;
+    prefs.Share = true;
+    sync.Tick(room, prefs, LocalOnly, 9);
+    Require(sync.Remote[5] == other && room.Writes.Last() == "0:" + modelId, "new lobby");
+    sync.Tick(null, prefs, LocalOnly, 10);
+    Require(!sync.Connected && sync.Remote.Count == 0, "scene disconnect clears peers");
+    // Two independent clients see the same lobby values but keep separate local libraries and choices.
+    var alice = new FakeRoom();
+    alice.Values[2] = "";
+    var bob = new FakeRoom { Self = 2, Values = alice.Values };
+    var a = new Sync();
+    var b = new Sync();
+    var aliceChoice = new Selections { Mine = "studio.day", Default = "studio.day" };
+    var bobChoice = new Selections { Mine = "studio.night", Default = "studio.night", Players = { { 1, "local.guest" } } };
+    var aFiles = new HashSet<string> { "studio.day", "studio.night" };
+    var bFiles = new HashSet<string> { "studio.night", "local.guest" };
+    string AliceSees() => aliceChoice.Resolve(2, a.Remote[2], aFiles.Contains);
+    string BobSees() => bobChoice.Resolve(1, b.Remote[1], bFiles.Contains);
+    void Exchange(int now)
+    {
+        a.Tick(alice, aliceChoice, aFiles.Contains, now);
+        b.Tick(bob, bobChoice, bFiles.Contains, now);
+        a.Tick(alice, aliceChoice, aFiles.Contains, now);
+    }
+    Exchange(0);
+    Require(AliceSees() == "studio.night" && BobSees() == "local.guest", "distinct libraries and personal fallback");
+    Require(alice.Values[1] == "0:studio.day" && alice.Values[2] == "1:studio.night", "no fallback values on wire");
+    bFiles.Add("studio.day");
+    Exchange(1);
+    Require(BobSees() == "studio.day", "new local file wins without an announcement change");
+    bFiles.Remove("studio.day");
+    bobChoice.Players.Remove(1);
+    Exchange(2);
+    Require(BobSees() == "studio.night", "other client inherits default");
+    Require(alice.Writes.Count == 1 && bob.Writes.Count == 1, "local changes do not publish");
+    aliceChoice.Share = false;
+    Exchange(3);
+    Require(BobSees() == "" && AliceSees() == "studio.night", "sharing off preserves incoming models");
+    aliceChoice.Share = true;
+    aliceChoice.Mine = "studio.night";
+    Exchange(4);
+    Require(BobSees() == "studio.night" && alice.Values[1] == "0:studio.night", "live change after opt-in");
+    aFiles.Remove("studio.night");
+    Exchange(5);
+    Require(BobSees() == "" && AliceSees() == "studio.day", "removed local model withdraws own choice");
+    Require(alice.Writes.SequenceEqual(new[] { "0:studio.day", "-", "0:studio.night", "0:-" }) && bob.Writes.Single() == "1:studio.night",
+        "network traffic contains only changed IDs and clear markers");
+    File.WriteAllText(settings, "{\"Mine\":\"foo/bar\"}");
+    Reject(() => Selections.Load(settings, false), "invalid model ID in preferences");
+    Require(File.ReadAllText(settings).Contains("foo/bar"), "invalid settings preserved");
+
+    if (args.Length > 1) throw new ArgumentException("Pass one VRM file");
+    TestFixture(VrmFixture.Create());
+    foreach (string path in args)
+    {
+        using var input = File.OpenRead(path);
+        var model = VrmFile.Read(input);
+        Require(model.Groups.Length > 0 && model.Info.Triangles > 0, "external model geometry");
+        Require(model.Groups.Any(g => g.Bones.Length > 0 && g.Weights.Length > 0), "external model skin");
+        Require(VrmFile.ReadDetails(input).Id == model.Info.Id, "external model identity");
+        Console.WriteLine($"{Path.GetFileName(path)} · {model.Info.Name} · {model.Groups.Length} meshes · "
+            + $"{model.Groups.Sum(g => g.Vertices.Length / 3)} vertices · {model.Info.Triangles} triangles · "
+            + $"{model.Info.Draws} draws · {model.Maps.Length} textures · {model.Info.Id}");
+    }
+
+    void TestFixture(byte[] bytes)
+    {
+        var model = VrmFile.Read(new MemoryStream(bytes));
+        var bareId = "vrm." + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
+        Require(model.Info.Id == bareId && model.Groups.Length > 0 && model.Info.Triangles > 0, "bare model");
+        Require(model.Groups.Any(g => g.Bones.Length > 0 && g.Weights.Length > 0), "skinned model");
+        string folder = Path.Combine(directory, "models");
+        Directory.CreateDirectory(folder);
+        string file = Path.Combine(folder, "item.vrm");
+        File.WriteAllBytes(file, bytes);
+        Require(Catalog.Scan(folder).Find(bareId)?.Info.Name == model.Info.Name, "identity independent of filename");
+        string metadata = Path.Combine(folder, "avatar.json");
+        File.WriteAllText(metadata, """{"id":"studio.test","model":"item.vrm"}""");
+        var entry = Catalog.Scan(folder).Find("studio.test");
+        Require(entry?.Load().Info.Id == "studio.test", "explicit package ID");
+        File.WriteAllText(metadata, """{"id":"studio.updated"}""");
+        Reject(() => entry.Load(), "different ID after scan");
+        Require(Catalog.Scan(folder).Find("studio.updated") != null, "single model in folder");
+        File.WriteAllText(metadata, """{"id":"studio.test","model":"../item.vrm"}""");
+        Require(Catalog.Scan(folder).Issues.Count == 1, "no cross-directory model reference");
+        File.WriteAllText(metadata, """{"id":"studio.test"}""");
+        File.WriteAllBytes(Path.Combine(directory, "bad.vrm"), new byte[32]);
+        var scan = Catalog.Scan(directory);
+        Require(scan.Has(modelId) && scan.Issues.Count == 1, "bad file isolation");
+        string duplicate = Path.Combine(directory, "duplicate");
+        Directory.CreateDirectory(duplicate);
+        File.Copy(file, Path.Combine(duplicate, "copy.vrm"));
+        File.Copy(metadata, Path.Combine(duplicate, "avatar.json"));
+        scan = Catalog.Scan(directory);
+        Require(!scan.Has(modelId) && scan.Conflicts.Contains(modelId), "duplicate ID not selected");
+        foreach (int end in new[] { 0, 19, 31, 45, bytes.Length / 2, bytes.Length - 1 })
+            Reject(() => VrmFile.Read(new MemoryStream(bytes, 0, end)), "truncated GLB");
+        var bad = (byte[])bytes.Clone();
+        bad[0] = 0;
+        Reject(() => VrmFile.Read(new MemoryStream(bad)), "magic");
+        Reject(() => VrmFile.Read(new MemoryStream(bytes), "file/path"), "manifest ID");
+        CheckGlb(bytes);
+        var group = model.Groups.Single();
+        Require(model.Info is { Triangles: 1, Draws: 1, Portrait.Width: 1 }, "embedded metadata");
+        Require(model.Maps.Single() is { Width: 1, Height: 1 }, "embedded texture");
+        Require(model.Materials.Single() is { Mode: SurfaceMode.Cutout, DoubleSided: true, Texture: 0 }, "material");
+        Require(group.Vertices[3] == -1 && group.UV[1] == 1 && group.UV[5] == 0, "mirror X and flip UV");
+        Require(group.Sections.Single().Triangles.SequenceEqual(new[] { 0, 2, 1 }), "triangle winding");
+        Require(group.InverseBind[28] == .25f && group.InverseBind[29] == -1, "bind transform");
+        Require(group.Counts.All(c => c == 2) && group.Weights[0].Index == 1 &&
+            Math.Abs(group.Weights[0].Weight - .8f) < .0001f, "sorted normalized skin weights");
+        Require(model.Nodes[group.Bones[1]].Pose[0] == -.25f, "scene transform");
+    }
+
+    void CheckGlb(byte[] bytes)
+    {
+        int length = BitConverter.ToInt32(bytes, 12);
+        void Bad(Action<System.Text.Json.Nodes.JsonNode> change, string name)
+        {
+            var json = System.Text.Json.Nodes.JsonNode.Parse(bytes.AsSpan(20, length));
+            change(json);
+            var replacement = System.Text.Encoding.UTF8.GetBytes(json.ToJsonString());
+            using var output = new MemoryStream();
+            output.Write(bytes, 0, 12);
+            int len = (replacement.Length + 3) & ~3;
+            output.Write(BitConverter.GetBytes(len));
+            output.Write(bytes, 16, 4);
+            output.Write(replacement);
+            while (output.Position % 4 != 0) output.WriteByte(32);
+            output.Write(bytes, 20 + length, bytes.Length - 20 - length);
+            output.Position = 8;
+            output.Write(BitConverter.GetBytes(checked((int)output.Length)));
+            Reject(() => VrmFile.Read(output, "studio.test"), name);
+        }
+        Bad(j => j["extensions"]["VRMC_vrm"]["specVersion"] = "0.0", "non-1.0");
+        Bad(j => j["buffers"][0]["uri"] = "external.bin", "external buffer");
+        Bad(j => j["images"][0]["uri"] = "external.png", "external image");
+        Bad(j => j["extensions"]["VRMC_vrm"]["humanoid"]["humanBones"].AsObject().Remove("hips"), "missing hips");
+        Bad(j => j["scenes"][0]["nodes"].AsArray().Add(j["scenes"][0]["nodes"][0].GetValue<int>()), "duplicate root");
+        Bad(j => j["skins"][0]["joints"][0] = int.MaxValue, "bad joint");
+        Bad(j => j["bufferViews"][0]["byteOffset"] = int.MaxValue, "buffer overflow");
+        Bad(j => j["bufferViews"][0]["byteLength"] = 1, "accessor range");
+        Bad(j => j["accessors"][0]["count"] = int.MaxValue, "accessor size");
+    }
+    Console.WriteLine($"PASS · {count} checks");
+}
+finally
+{
+    Directory.Delete(directory, true);
+}
+
+internal sealed class FakeRoom : IRoom
+{
+    public ulong Lobby { get; set; } = 1;
+    public ulong Self { get; init; } = 1;
+    public int LocalSlot => (int)Self - 1;
+    public Dictionary<ulong, string> Values { get; init; } = new() { { 1, "" } };
+    public readonly List<string> Writes = new();
+    public IReadOnlyList<ulong> Members => Values.Keys.ToArray();
+    public string Read(ulong member) => Values[member];
+    public void Write(string value) { Writes.Add(value); Values[Self] = value; }
+}

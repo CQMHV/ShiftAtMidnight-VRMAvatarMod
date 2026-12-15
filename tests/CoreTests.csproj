@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net9.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="../src/ModInfo.cs;../src/Models/*.cs;../src/Vrm/*.cs;../src/Networking/Sync.cs" />
+    </ItemGroup>
+</Project>

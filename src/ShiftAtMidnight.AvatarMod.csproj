@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net6.0</TargetFramework>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    </PropertyGroup>
+    <ItemGroup>
+        <Reference Include="$(BepRoot)/core/BepInEx.Core.dll;$(BepRoot)/core/BepInEx.Unity.IL2CPP.dll;$(BepRoot)/core/BepInEx.Unity.Common.dll;$(BepRoot)/core/Il2CppInterop.Runtime.dll;$(BepRoot)/core/Il2CppInterop.Common.dll">
+            <Private>false</Private>
+        </Reference>
+        <Interop Include="Assembly-CSharp;Fusion.Runtime;Fusion.Common;com.rlabrecque.steamworks.net;Il2Cppmscorlib;Il2CppSystem;Unity.InputSystem;Unity.Collections;UnityEngine.CoreModule;UnityEngine.AnimationModule;UnityEngine.ImageConversionModule;UnityEngine.UIModule;UnityEngine.UI;UnityEngine.TextRenderingModule"/>
+        <Reference Include="@(Interop->'$(BepRoot)/interop/%(Identity).dll')">
+            <Private>false</Private>
+        </Reference>
+    </ItemGroup>
+    <Target Name="CheckGame" BeforeTargets="ResolveAssemblyReferences">
+        <Error Condition="!Exists('$(BepRoot)/interop/Assembly-CSharp.dll') or !Exists('$(BepRoot)/core/BepInEx.Unity.IL2CPP.dll')" Text="Set -p:BepRoot to the absolute path of this game's BepInEx folder after the first IL2CPP interop generation."/>
+    </Target>
+    <Target Name="GenerateModVersion" BeforeTargets="CoreCompile">
+        <PropertyGroup>
+            <VersionFile>$(IntermediateOutputPath)ModVersion.g.cs</VersionFile>
+        </PropertyGroup>
+        <WriteLinesToFile File="$(VersionFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
+            Lines="namespace $(RootNamespace) { internal static partial class ModInfo { public const string Version = &quot;$(Version)&quot;%3B } }" />
+        <ItemGroup>
+            <Compile Include="$(VersionFile)" />
+        </ItemGroup>
+    </Target>
+</Project>

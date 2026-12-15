@@ -1,0 +1,16 @@
+bin/
+obj/
+artifacts/
+*.user
+*.zip
+*.vrm
+*.bundle
+*.unitypackage
+*.dll
+*.exe
+*.pdb
+[Bb]ep[Ii]n[Ee]x/
+ShiftAtMidnight_Data/
+.vs/
+.idea/
+*.log
