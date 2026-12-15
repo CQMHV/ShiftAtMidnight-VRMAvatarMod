@@ -34,13 +34,19 @@ Use PowerShell 7 and the .NET 9 SDK with .NET 6 targeting packs. The game build 
 dotnet run --project tests/CoreTests.csproj -c Release
 
 # Build one plug-in DLL and run the tests.
-./build.ps1 -BepInEx 'D:\Games\ShiftAtMidnight\BepInEx'
+./build.ps1
 
-# Optionally exercise a private local model and generate both ZIPs.
+# Optionally exercise a private local model and package the player files.
 ./build.ps1 -BepInEx 'D:\Games\ShiftAtMidnight\BepInEx' -TestVrm 'D:\Models\Avatar.vrm' -Package
 ```
 
-The DLL is under `artifacts/bin/ShiftAtMidnight.AvatarMod/release/`. The player and source ZIPs are under `artifacts/packages/`. The script does not install, publish or include the private model. The plug-in and package version come from `Directory.Build.props`.
+The build uses `-BepInEx`, then `SATM_BEPINEX`, then Windows Steam libraries in that order. For multiple matches or a custom installation, specify the BepInEx directory explicitly. The DLL is under `artifacts/bin/ShiftAtMidnight.AvatarMod/release/`. Use `-Package` for a local player ZIP and SHA-256 file in `artifacts/packages/`. Private models and game libraries stay local. GitHub provides source archives for the release tag.
+
+### Maintainers
+
+Run `./check.ps1` before pushing. GitHub Actions checks tracked files, PowerShell syntax and locked NuGet dependencies, then runs standalone tests. Full builds use local game bindings.
+
+Only when ready to upload, run `./build.ps1 -Draft` with GitHub CLI authenticated in a clean checkout matching GitHub main. This builds, tests and uploads the ZIP and checksum to a **draft** targeting that commit. The tag uses `v` plus the version in `Directory.Build.props`. Versions containing a hyphen are marked as prereleases. Review generated notes, verify the checksum and test the package in game with a teammate before publishing manually.
 
 | Location | Responsibility |
 | --- | --- |

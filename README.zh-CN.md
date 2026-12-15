@@ -49,10 +49,18 @@ BepInEx/
 # 无需游戏和任何私人模型即可执行测试
 dotnet run --project tests/CoreTests.csproj -c Release
 
-# 生成单个 DLL，测试通过后打出游玩包和源码包
-./build.ps1 -BepInEx 'D:\Games\ShiftAtMidnight\BepInEx' -Package
+# 编译并测试，通过后生成游玩包和 SHA-256 校验文件
+./build.ps1 -Package
 ```
 
-加上 `-TestVrm 'D:\Models\Avatar.vrm'` 可额外检查自己的本地模型。脚本不会将它打包。默认压缩包输出到 `artifacts/packages/`，不会安装、提交或发布任何内容。
+脚本依次使用 `-BepInEx` 参数、`SATM_BEPINEX` 环境变量和 Windows Steam 游戏库定位依赖。若有多个副本或安装路径特殊，可指定 `-BepInEx 'D:\Games\ShiftAtMidnight\BepInEx'`。
+
+加上 `-TestVrm 'D:\Models\Avatar.vrm'` 可额外检查本地模型。游玩包和校验文件默认输出到 `artifacts/packages/`，不含模型或游戏依赖。`-Package` 只在本地打包。GitHub 自动提供对应标签的源码下载。
+
+### 维护者
+
+推送前运行 `./check.ps1`。GitHub Actions 会检查受跟踪文件、PowerShell 语法和锁定的 NuGet 依赖，再运行独立测试。完整编译使用本地游戏引用。
+
+只有准备上传时才运行 `./build.ps1 -Draft`。需登录 GitHub CLI，工作区干净且当前提交与 GitHub main 一致。脚本编译、测试后将游玩包和校验文件上传至指向该提交的**发布草稿**。标签为 `v` 加上 `Directory.Build.props` 中的版本号，含连字符的版本标为预发布。手动发布前请检查自动生成的说明和校验值，并与队友实机验证。
 
 代码采用 [AGPL-3.0-only](LICENSE)。模型的许可独立于模组。

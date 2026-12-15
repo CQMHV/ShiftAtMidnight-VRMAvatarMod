@@ -27,6 +27,7 @@ F8 没反应时先检查目录是否多套了一层，再查看 BepInEx\LogOutpu
 菜单有模型但第一人称看不到全身时，请让队友从第三人称确认。
 退出游戏后将 ShiftAtMidnight-AvatarMod 文件夹移出 plugins 即可停用。
 配置保存在 BepInEx\config\shiftatmidnight.avatarmod.json。
+如需源码，请在 GitHub 对应版本的发布页下载 Source code。模型需自行准备。
 
 English
 1. Close the game. Use a working BepInEx 6 IL2CPP installation for Windows x64.
@@ -41,4 +42,4 @@ English
    Preferences are stored in BepInEx\config\shiftatmidnight.avatarmod.json.
 
 The mod is distributed under AGPL-3.0-only. See LICENSE in the plug-in folder.
-The corresponding code is in the matching source ZIP. Models are supplied separately.
+For source code, use the Source code links on the matching GitHub release. Supply your own models.
