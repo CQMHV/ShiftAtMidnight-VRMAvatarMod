@@ -50,6 +50,7 @@ internal sealed class AvatarView : IDisposable
             var driven = new Dictionary<BoneSlot, Transform>();
             foreach (var slot in target.Keys)
             {
+                if (slot >= BoneSlot.LeftHandThumb1) continue;
                 string name = "mixamorig:" + (slot switch
                 {
                     BoneSlot.Chest => target.ContainsKey(BoneSlot.UpperChest) ? "Spine1" : "Spine2",
@@ -107,7 +108,7 @@ internal sealed class AvatarView : IDisposable
             for (int i = 0; i < nodes.Length; i++)
             {
                 var slot = model.Parts[i].BoneSlot;
-                if (slot == BoneSlot.None) continue;
+                if (!driven.ContainsKey(slot)) continue;
                 var to = nodes[i];
                 var neutral = Quaternion.Inverse(body.rotation) * to.rotation;
                 if (aim.TryGetValue(slot, out var child))

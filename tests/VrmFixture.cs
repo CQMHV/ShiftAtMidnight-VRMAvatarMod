@@ -31,15 +31,20 @@ internal static class VrmFixture
             "leftUpperLeg", "leftLowerLeg", "leftFoot", "rightUpperLeg", "rightLowerLeg", "rightFoot"
         ];
         var bones = names.Select((key, i) => (key, i)).ToDictionary(p => p.key, p => new { node = p.i });
+        bones.Add("rightThumbMetacarpal", new { node = 16 });
+        bones.Add("rightThumbProximal", new { node = 17 });
+        bones.Add("rightThumbDistal", new { node = 18 });
+        bones.Add("leftLittleProximal", new { node = 19 });
         var nodes = new object[]
         {
             new { translation = new[] { 0, 1, 0 }, children = new[] { 1, 9, 12 } },
             new { translation = new[] { .25f, 0, 0 }, children = new[] { 2, 3, 6 } }, new { },
-            new { children = new[] { 4 } }, new { children = new[] { 5 } }, new { },
-            new { children = new[] { 7 } }, new { children = new[] { 8 } }, new { },
+            new { children = new[] { 4 } }, new { children = new[] { 5 } }, new { children = new[] { 19 } },
+            new { children = new[] { 7 } }, new { children = new[] { 8 } }, new { children = new[] { 16 } },
             new { children = new[] { 10 } }, new { children = new[] { 11 } }, new { },
             new { children = new[] { 13 } }, new { children = new[] { 14 } }, new { },
-            new { mesh = 0, skin = 0 }
+            new { mesh = 0, skin = 0 },
+            new { children = new[] { 17 } }, new { children = new[] { 18 } }, new { }, new { }
         };
         object Attribute(int byteOffset, string type, int componentType = 5126, bool normalized = false) =>
             new { bufferView = 0, byteOffset, type, componentType, count = 3, normalized };

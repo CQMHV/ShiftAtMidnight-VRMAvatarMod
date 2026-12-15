@@ -71,7 +71,7 @@ namespace ShiftAtMidnight.AvatarMod.Models
             {
                 var p = nodes[i];
                 Check(i == 0 ? p.Parent == -1 : p.Parent >= 0 && p.Parent < i, "Invalid hierarchy");
-                Check(p.BoneSlot <= BoneSlot.UpperChest && (p.BoneSlot == BoneSlot.None || seen.Add(p.BoneSlot)), "Invalid or repeated BoneSlot");
+                Check(Enum.IsDefined(p.BoneSlot) && (p.BoneSlot == BoneSlot.None || seen.Add(p.BoneSlot)), "Invalid or repeated BoneSlot");
                 Finite(p.Pose, 10);
                 float norm = 0;
                 for (int j = 3; j < 7; j++) norm += p.Pose[j] * p.Pose[j];

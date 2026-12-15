@@ -268,6 +268,9 @@ try
         Require(group.Counts.All(c => c == 2) && group.Weights[0].Index == 1 &&
             Math.Abs(group.Weights[0].Weight - .8f) < .0001f, "sorted normalized skin weights");
         Require(model.Nodes[group.Bones[1]].Pose[0] == -.25f, "scene transform");
+        Require(model.Nodes.Where(n => n.BoneSlot >= BoneSlot.LeftHandThumb1).Select(n => n.BoneSlot)
+            .SequenceEqual(new[] { BoneSlot.LeftHandPinky1, BoneSlot.RightHandThumb1,
+                BoneSlot.RightHandThumb2, BoneSlot.RightHandThumb3 }), "optional little finger and VRM 1.0 thumb chain");
     }
 
     void CheckGlb(byte[] bytes)
