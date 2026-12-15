@@ -46,7 +46,9 @@ The build uses `-BepInEx`, then `SATM_BEPINEX`, then Windows Steam libraries in 
 
 Run `./check.ps1` before pushing. GitHub Actions checks tracked files, PowerShell syntax and locked NuGet dependencies, then runs standalone tests. Full builds use local game bindings.
 
-Only when ready to upload, run `./build.ps1 -Draft` with GitHub CLI authenticated in a clean checkout matching GitHub main. This builds, tests and uploads the ZIP and checksum to a **draft** targeting that commit. The tag uses `v` plus the version in `Directory.Build.props`. Versions containing a hyphen are marked as prereleases. Review generated notes, verify the checksum and test the package in game with a teammate before publishing manually.
+Before drafting, move the relevant changes from `Unreleased` into a dated `## [0.1.0] - 2026-12-15` style section in [CHANGELOG.md](CHANGELOG.md). Use the exact version from `Directory.Build.props` without a leading `v`. Preview the Markdown with `./Get-ReleaseNotes.ps1 -Version 0.1.0`. A missing, duplicate or empty section stops the draft before compilation.
+
+Only when ready to upload, run `./build.ps1 -Draft` with GitHub CLI authenticated in a clean checkout matching GitHub main. This builds, tests and uploads the ZIP and checksum to a **draft** targeting that commit. The section body becomes the release notes. The tag uses `v` plus the version. Versions containing a hyphen are marked as prereleases. Review the notes, verify the checksum and test the package in game with a teammate before publishing manually.
 
 | Location | Responsibility |
 | --- | --- |

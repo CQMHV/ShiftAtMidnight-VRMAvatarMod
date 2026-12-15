@@ -61,6 +61,8 @@ dotnet run --project tests/CoreTests.csproj -c Release
 
 推送前运行 `./check.ps1`。GitHub Actions 会检查受跟踪文件、PowerShell 语法和锁定的 NuGet 依赖，再运行独立测试。完整编译使用本地游戏引用。
 
-只有准备上传时才运行 `./build.ps1 -Draft`。需登录 GitHub CLI，工作区干净且当前提交与 GitHub main 一致。脚本编译、测试后将游玩包和校验文件上传至指向该提交的**发布草稿**。标签为 `v` 加上 `Directory.Build.props` 中的版本号，含连字符的版本标为预发布。手动发布前请检查自动生成的说明和校验值，并与队友实机验证。
+创建草稿前，在 [CHANGELOG.md](CHANGELOG.md) 中将 `Unreleased` 下准备发布的内容移到对应版本，标题格式如 `## [0.1.0] - 2026-12-15`。版本号须与 `Directory.Build.props` 一致，不加 `v`。可运行 `./Get-ReleaseNotes.ps1 -Version 0.1.0` 预览正文。对应版本缺失、重复或正文为空时，脚本会在编译前停止。
+
+只有准备上传时才运行 `./build.ps1 -Draft`。需登录 GitHub CLI，工作区干净且当前提交与 GitHub main 一致。脚本将对应版本的正文用作发布说明，编译、测试后将游玩包和校验文件上传至指向该提交的**发布草稿**。标签为 `v` 加上版本号，含连字符的版本标为预发布。手动发布前请检查说明和校验值，并与队友实机验证。
 
 代码采用 [AGPL-3.0-only](LICENSE)。模型的许可独立于模组。

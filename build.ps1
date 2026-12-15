@@ -9,7 +9,10 @@ param(
     [string]$Artifacts = (Join-Path $PSScriptRoot "artifacts")
 )
 $ErrorActionPreference = "Stop"
+$props = [xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot "Directory.Build.props") -Raw)
+$version = $props.Project.PropertyGroup.Version
 if ($Draft) {
+    $notes = & "$PSScriptRoot/Get-ReleaseNotes.ps1" -Version $version
     $Package = $true
     & "$PSScriptRoot/check.ps1"
     $commit = git -C $PSScriptRoot rev-parse HEAD
@@ -85,8 +88,6 @@ function Write-ModArchive([string]$Path, [System.Collections.IDictionary]$Entrie
     Write-Output $Path
 }
 
-$props = [xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot "Directory.Build.props") -Raw)
-$version = $props.Project.PropertyGroup.Version
 $name = "ShiftAtMidnight-AvatarMod"
 $out = Join-Path $Artifacts "packages"
 $null = [IO.Directory]::CreateDirectory($out)
@@ -112,7 +113,9 @@ $changes = git -C $PSScriptRoot status --porcelain
 if ($LASTEXITCODE -or $changes -or (git -C $PSScriptRoot rev-parse HEAD) -ne $commit) {
     throw 'Checkout changed during the build.'
 }
-$options = @('--repo', $repo, '--draft', '--target', $commit, '--title', "$name $tag", '--generate-notes')
+$notesFile = Join-Path $Artifacts "release-notes.md"
+Set-Content -LiteralPath $notesFile -Value $notes -Encoding utf8NoBOM -NoNewline
+$options = @('--repo', $repo, '--draft', '--target', $commit, '--title', "$name $tag", '--notes-file', $notesFile)
 if ($version.Contains('-')) { $options += '--prerelease' }
 gh release create $tag $archive $checksum @options
 if ($LASTEXITCODE) { throw 'Check GitHub for an incomplete draft before retrying.' }

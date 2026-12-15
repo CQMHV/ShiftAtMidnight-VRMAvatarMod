@@ -20,6 +20,9 @@ jobs:
       - name: Check tracked files, scripts and local data
         shell: pwsh
         run: ./check.ps1
+      - name: Test changelog extraction
+        shell: pwsh
+        run: ./tests/ReleaseNotes.ps1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '9.0.321'
