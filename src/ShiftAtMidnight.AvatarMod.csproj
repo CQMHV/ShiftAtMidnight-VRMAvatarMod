@@ -11,6 +11,9 @@
         <Reference Include="@(Interop->'$(BepRoot)/interop/%(Identity).dll')">
             <Private>false</Private>
         </Reference>
+        <Reference Include="$(BepRoot)/interop/UnityEngine.PhysicsModule.dll">
+            <Private>false</Private>
+        </Reference>
     </ItemGroup>
     <Target Name="CheckGame" BeforeTargets="ResolveAssemblyReferences">
         <Error Condition="!Exists('$(BepRoot)/interop/Assembly-CSharp.dll') or !Exists('$(BepRoot)/core/BepInEx.Unity.IL2CPP.dll')" Text="Set -p:BepRoot to the absolute path of this game's BepInEx folder after the first IL2CPP interop generation."/>

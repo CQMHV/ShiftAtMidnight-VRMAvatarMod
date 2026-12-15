@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using ShiftAtMidnight.AvatarMod.Models;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using RenderCallback = Il2CppSystem.Action<UnityEngine.Rendering.ScriptableRenderContext, UnityEngine.Camera>;
+
+namespace ShiftAtMidnight.AvatarMod.Rendering;
+
+internal sealed class ThirdPersonCamera : IDisposable
+{
+    private RenderCallback begin, end;
+    private Camera target, rendering;
+    private FPSController orbit;
+    private float sensitivity, yaw, pitch, distance;
+    private ViewMode lastMode;
+    private Vector3 position, savedPosition;
+    private Quaternion rotation, savedRotation;
+    private int mask;
+    private Il2CppStructArray<RaycastHit> hits;
+    private PlayerManager owner;
+    private Camera collectedFor;
+    private readonly List<Renderer> hands = new();
+    private readonly List<Renderer> body = new();
+    private readonly List<(Renderer Part, bool Enabled, bool Hidden, ShadowCastingMode Shadows)> changed = new();
+    private Session session;
+    private int playerId;
+    private Exception renderError;
+    private float saveAt;
+    private bool logged, waiting;
+
+    public int? Prepare(Session current, bool menu)
+    {
+        RestoreFrame();
+        if (renderError != null) throw new InvalidOperationException("Camera render callback failed", renderError);
+        session = current;
+        target = null;
+        var settings = current.Prefs.Camera;
+        var keys = Keyboard.current;
+        if (!menu && keys != null && keys.f5Key.wasPressedThisFrame)
+        {
+            settings.Cycle();
+            Plugin.Logger.LogInfo($"Camera mode: {settings.Mode}");
+            current.Changed();
+        }
+        if (saveAt > 0 && Time.realtimeSinceStartup >= saveAt)
+        {
+            saveAt = 0;
+            current.Changed();
+        }
+        if (settings.Mode == ViewMode.First)
+        {
+            waiting = false;
+            Suspend();
+            return null;
+        }
+        var client = ClientPlayer.Instance;
+        var player = client ? client.playerMan : null;
+        var fps = player ? player.fpsScript : null;
+        var camera = fps ? fps.playerCamera : null;
+        if (!player || !fps || !camera || !camera.isActiveAndEnabled ||
+            !PlayerManager.IsNetworkBehaviourValid(player) || !player.HasInputAuthority ||
+            !player.thirdPersonMan || !player.thirdPersonMan.bodyAnim || !fps.isActiveAndEnabled ||
+            player.dead || player.downed || player.paused || player.customizablesMenuOpen ||
+            player.lookingAtShelf || player.lookingAtComputer || player.startedFinalCutscene ||
+            player.insideVent || player.completingDay || fps.lookAtState || fps.lockCam ||
+            (player.spectatingCamera && player.spectatingCamera.activeInHierarchy) ||
+            (player.interactMan && player.interactMan.holdInteracting))
+        {
+            if (!waiting)
+                Plugin.Logger.LogInfo("Third person suspended until the local gameplay camera is active.");
+            waiting = true;
+            Suspend();
+            return null;
+        }
+        waiting = false;
+        if (owner != player || collectedFor != camera || lastMode != settings.Mode)
+        {
+            Suspend();
+            lastMode = settings.Mode;
+            owner = player;
+            collectedFor = camera;
+            playerId = player.GetInstanceID();
+            CollectMeshes(player, camera);
+        }
+        var mouse = Mouse.current;
+        if (!menu && mouse != null && keys != null && (keys.leftAltKey.isPressed || keys.rightAltKey.isPressed))
+        {
+            if (!orbit)
+            {
+                orbit = fps;
+                sensitivity = fps.sensitivityMultiplier;
+                fps.sensitivityMultiplier = 0;
+            }
+            var delta = mouse.delta.ReadValue();
+            yaw = (yaw + delta.x * .15f) % 360f;
+            pitch = Mathf.Clamp(pitch - delta.y * .15f, -70, 70);
+        }
+        else ReleaseOrbit();
+        if (!menu && mouse != null)
+        {
+            float scroll = mouse.scroll.ReadValue().y;
+            if (scroll != 0)
+            {
+                settings.Distance -= Math.Sign(scroll) * .2f;
+                saveAt = Time.realtimeSinceStartup + .5f;
+            }
+        }
+
+        var eye = camera.transform;
+        bool front = settings.Mode == ViewMode.Front;
+        var look = eye.eulerAngles;
+        float angle = CameraSettings.Pitch(Mathf.DeltaAngle(0, look.x), front);
+        rotation = Quaternion.Euler(Mathf.Clamp(angle + pitch, -70, 70), look.y + yaw + (front ? 180 : 0), 0);
+        var start = eye.position;
+        var offset = rotation * new Vector3(settings.Shoulder, 0, -settings.Distance)
+            + Vector3.up * (settings.Height - (front ? .45f : 0));
+        float limit = FreeDistance(start, offset, player.transform, camera);
+        distance = CameraSettings.Clearance(distance, limit, Time.unscaledDeltaTime);
+        if (distance < .5f)
+        {
+            ReleaseOrbit();
+            return null;
+        }
+        position = start + offset.normalized * distance;
+        if (begin == null) Subscribe();
+        target = camera;
+        return playerId;
+    }
+
+    private float FreeDistance(Vector3 from, Vector3 offset, Transform player, Camera camera)
+    {
+        hits ??= new Il2CppStructArray<RaycastHit>(32);
+        float limit = offset.magnitude;
+        float halfHeight = camera.nearClipPlane * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * .5f);
+        float radius = Mathf.Max(.15f, halfHeight * Mathf.Sqrt(1 + camera.aspect * camera.aspect) + .04f);
+        int count = Physics.SphereCastNonAlloc(from, radius, offset.normalized, hits, limit,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        if (count == hits.Length) return 0;
+        for (int i = 0; i < count; i++)
+        {
+            var hit = hits[i];
+            var collider = hit.collider;
+            if (!collider || collider.transform.IsChildOf(player)) continue;
+            limit = Mathf.Min(limit, Mathf.Max(0, hit.distance - .05f));
+        }
+        return limit;
+    }
+
+    private void CollectMeshes(PlayerManager player, Camera camera)
+    {
+        var third = player.thirdPersonMan;
+        var root = third.bodyAnim.transform;
+        void AddBody(Renderer part)
+        {
+            if (part && !body.Contains(part)) body.Add(part);
+        }
+        if (third.models != null) foreach (var part in third.models) AddBody(part);
+        if (third.models_ != null) foreach (var part in third.models_) AddBody(part);
+        AddBody(third.shirt);
+        foreach (var name in new[] { "PlayerJumpsuit", "Player_Shirt", "Head", "Hand.L", "Hand.R" })
+        {
+            var mesh = root.Find(name);
+            if (mesh) AddBody(mesh.GetComponent<SkinnedMeshRenderer>());
+        }
+        void CollectHands(GameObject item)
+        {
+            if (!item || item.transform == player.transform) return;
+            foreach (var part in item.GetComponentsInChildren<Renderer>(true))
+                if ((part.TryCast<MeshRenderer>() || part.TryCast<SkinnedMeshRenderer>()) &&
+                    !part.transform.IsChildOf(root) && !body.Contains(part) && !hands.Contains(part))
+                    hands.Add(part);
+        }
+        CollectHands(camera.gameObject);
+        CollectHands(player.cameraHolder);
+        if (player.inventoryMan && player.inventoryMan.holdingObjs != null)
+            foreach (var item in player.inventoryMan.holdingObjs) CollectHands(item);
+    }
+
+    private void Subscribe()
+    {
+        begin = (Action<ScriptableRenderContext, Camera>)Begin;
+        end = (Action<ScriptableRenderContext, Camera>)End;
+        RenderPipelineManager.add_endCameraRendering(end);
+        RenderPipelineManager.add_beginCameraRendering(begin);
+    }
+
+    // Move only the local gameplay camera during its render pass. Input and
+    // interaction raycasts continue using the game's original transform.
+    private void Begin(ScriptableRenderContext context, Camera camera)
+    {
+        try
+        {
+            if (!target || camera != target || rendering || !owner || renderError != null) return;
+            var eye = camera.transform;
+            savedPosition = eye.localPosition;
+            savedRotation = eye.localRotation;
+            mask = camera.cullingMask;
+            rendering = camera;
+            eye.SetPositionAndRotation(position, rotation);
+            var view = session.LocalView(playerId);
+            int layers = mask;
+            if (view != null) layers |= 1 << view.Layer;
+            // The game's model arrays also include equipped items.
+            foreach (var part in body)
+            {
+                if (!part || !part.gameObject.activeInHierarchy) continue;
+                if (view != null && view.Replaces(part))
+                {
+                    if (part.enabled && !part.forceRenderingOff) Change(part, false);
+                    continue;
+                }
+                layers |= 1 << part.gameObject.layer;
+                Change(part, true);
+            }
+            camera.cullingMask = layers;
+            foreach (var part in hands)
+                if (part && part.enabled && part.gameObject.activeInHierarchy) Change(part, false);
+            if (!logged)
+            {
+                logged = true;
+                Plugin.Logger.LogInfo($"Third person: {lastMode}, body meshes {body.Count}, first-person meshes {hands.Count}, VRM bound: {view != null}");
+            }
+        }
+        catch (Exception e)
+        {
+            renderError = e;
+            End(context, camera);
+        }
+    }
+
+    private void Change(Renderer part, bool visible)
+    {
+        changed.Add((part, part.enabled, part.forceRenderingOff, part.shadowCastingMode));
+        part.forceRenderingOff = !visible;
+        if (!visible) return;
+        if (!part.enabled) part.enabled = true;
+        if (part.shadowCastingMode == ShadowCastingMode.ShadowsOnly) part.shadowCastingMode = ShadowCastingMode.On;
+    }
+
+    private void End(ScriptableRenderContext context, Camera camera)
+    {
+        try { if (camera == rendering) RestoreFrame(); }
+        catch (Exception e) { renderError = e; }
+    }
+
+    private void RestoreFrame()
+    {
+        if (rendering)
+        {
+            var eye = rendering.transform;
+            eye.localPosition = savedPosition;
+            eye.localRotation = savedRotation;
+            rendering.cullingMask = mask;
+        }
+        rendering = null;
+        foreach (var state in changed)
+        {
+            if (!state.Part) continue;
+            state.Part.enabled = state.Enabled;
+            state.Part.forceRenderingOff = state.Hidden;
+            state.Part.shadowCastingMode = state.Shadows;
+        }
+        changed.Clear();
+    }
+
+    private void ReleaseOrbit()
+    {
+        if (orbit && orbit.sensitivityMultiplier == 0) orbit.sensitivityMultiplier = sensitivity;
+        orbit = null;
+        yaw = pitch = 0;
+    }
+
+    private void Suspend()
+    {
+        ReleaseOrbit();
+        owner = null;
+        collectedFor = null;
+        body.Clear();
+        hands.Clear();
+        distance = 0;
+        logged = false;
+    }
+
+    public void Dispose()
+    {
+        target = null;
+        try { RestoreFrame(); }
+        finally
+        {
+            Suspend();
+            if (begin != null) RenderPipelineManager.remove_beginCameraRendering(begin);
+            if (end != null) RenderPipelineManager.remove_endCameraRendering(end);
+            begin = end = null;
+        }
+    }
+}

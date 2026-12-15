@@ -42,6 +42,8 @@ internal sealed class Session : IDisposable
     private double next;
     private readonly bool validConfig = true;
     private UI.Wardrobe wardrobe;
+    private readonly ThirdPersonCamera camera = new();
+    private bool cameraFailed;
     private static double Now => Time.realtimeSinceStartup;
 
     public Session()
@@ -237,11 +239,23 @@ internal sealed class Session : IDisposable
 
     public void Animate()
     {
+        int? local = null;
+        if (!cameraFailed)
+        {
+            try { local = camera.Prepare(this, wardrobe?.IsOpen == true); }
+            catch (Exception e)
+            {
+                cameraFailed = true;
+                Report("Third-person camera", e);
+                try { camera.Dispose(); }
+                catch (Exception cleanup) { Report("Restore camera", cleanup); }
+            }
+        }
         foreach (var pair in views)
         {
             try
             {
-                if (pair.Value.Alive) pair.Value.Animate();
+                if (pair.Value.Alive) pair.Value.Animate(pair.Key == local);
                 else stale.Add(pair.Key);
             }
             catch (Exception e)
@@ -294,9 +308,13 @@ internal sealed class Session : IDisposable
 
     public void Dispose()
     {
+        try { camera.Dispose(); }
+        catch (Exception e) { Report("Restore camera", e); }
         CloseWardrobe();
         DiscardReads();
         ClearViews();
         Sync.Leave();
     }
+
+    internal AvatarView LocalView(int id) => views.TryGetValue(id, out var view) && view.Alive ? view : null;
 }

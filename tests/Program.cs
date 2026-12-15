@@ -70,6 +70,35 @@ try
     prefs.Save(settings);
     var loaded = Selections.Load(settings, false);
     Require(loaded.Mine == modelId && loaded.Players[3] == "" && loaded.Language == "zh", "preferences survive atomic replace");
+    var camera = loaded.Camera;
+    Require(camera.Mode == ViewMode.First && !camera.Remember, "first-person startup");
+    camera.Cycle();
+    Require(camera.Mode == ViewMode.Rear, "rear view");
+    loaded.Save(settings);
+    Require(camera.Mode == ViewMode.Rear && Selections.Load(settings, false).Camera.Mode == ViewMode.First,
+        "saving does not reset live view or remember it without opt-in");
+    camera.Cycle();
+    camera.Remember = true;
+    camera.Distance = 3.4f;
+    camera.Shoulder = -.3f;
+    camera.Height = .2f;
+    loaded.Save(settings);
+    var saved = Selections.Load(settings, false).Camera;
+    Require(saved.Mode == ViewMode.Front && saved.Distance == 3.4f && saved.Shoulder == -.3f && saved.Height == .2f,
+        "remember front view and position");
+    camera.Cycle();
+    Require(camera.Mode == ViewMode.First, "return to first person");
+    camera.Distance = -1;
+    camera.Height = 4;
+    camera.Shoulder = -2;
+    Require(camera.Distance == 1.2f && camera.Height == .8f && camera.Shoulder == -.8f, "safe camera bounds");
+    camera.Reset();
+    Require(camera.Distance == CameraSettings.DefaultDistance && camera.Height == 0 && camera.Shoulder == 0, "reset offsets");
+    Require(CameraSettings.Clearance(4, .2f, .01f) == .2f, "immediate camera collision response");
+    Require(CameraSettings.Clearance(1, 3, .05f) is > 1 and < 3, "smooth return from collision");
+    Require(CameraSettings.Pitch(80, false) == 65 && CameraSettings.Pitch(-80, false) == -55 &&
+        CameraSettings.Pitch(80, true) == 8, "limit pitch and frame front view");
+    Require(Identity.Encode(loaded, LocalOnly) == Identity.Encode(prefs, LocalOnly), "camera settings stay local");
 
     var room = new FakeRoom();
     var sync = new Sync();

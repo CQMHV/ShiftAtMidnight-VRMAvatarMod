@@ -11,6 +11,7 @@ internal sealed class AvatarView : IDisposable
     private readonly GameObject anchor;
     private readonly SkinnedMeshRenderer source;
     private readonly List<(Renderer Part, bool Suppressed)> original = new();
+    private readonly HashSet<int> replaced = new();
     private readonly List<(Transform From, Transform To, Quaternion Offset)> links = new();
     private readonly List<Arm> arms = new();
     private readonly List<Leg> legs = new();
@@ -118,6 +119,7 @@ internal sealed class AvatarView : IDisposable
                 if (child) Remember(child.GetComponent<SkinnedMeshRenderer>());
             }
             var hats = owner.hatObjs;
+            Remember(owner.shirt);
             if (hats != null)
                 foreach (var hat in hats)
                     if (hat) foreach (var piece in hat.GetComponentsInChildren<Renderer>(true)) Remember(piece);
@@ -138,16 +140,19 @@ internal sealed class AvatarView : IDisposable
 
     private void Remember(Renderer part)
     {
-        if (part && !original.Any(v => v.Part == part))
+        if (part && replaced.Add(part.GetInstanceID()))
             original.Add((part, part.forceRenderingOff));
     }
 
-    public void Animate()
+    public int Layer => source.gameObject.layer;
+    public bool Replaces(Renderer part) => replaced.Contains(part.GetInstanceID());
+
+    public void Animate(bool localCamera)
     {
         // The game controls visibility, including the local view, cutscenes and death.
         bool visible = source.enabled && source.gameObject.activeInHierarchy &&
                        (hiding || !source.forceRenderingOff) && source.shadowCastingMode != ShadowCastingMode.ShadowsOnly;
-        if (!visible)
+        if (!visible && !localCamera)
         {
             if (hiding) Restore();
             return;

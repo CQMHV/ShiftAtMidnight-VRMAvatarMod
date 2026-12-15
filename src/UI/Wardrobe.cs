@@ -16,6 +16,8 @@ internal sealed class Wardrobe(Session session) : IDisposable
     private int page, peerPage;
     private Board board;
     private bool open, locker, dirty = true, wasVisible, hadCursorPermission, ownsCursor;
+    private bool cameraPanel;
+    public bool IsOpen => open;
     private CursorLockMode previousLock;
     private PlayerManager local;
     private int lastLayout;
@@ -100,6 +102,7 @@ internal sealed class Wardrobe(Session session) : IDisposable
             local.dontAllowLockCursor = true;
         }
         open = true;
+        cameraPanel = false;
         peerPage = 0;
         Focus(Target.Mine);
     }
@@ -174,6 +177,11 @@ internal sealed class Wardrobe(Session session) : IDisposable
         b.Button(L("Close  F8", "关闭  F8"), 963, 22, 124, 40, Close);
         b.Box(261, 96, 1, 483, Line);
         b.Box(726, 96, 1, 483, Line);
+        if (cameraPanel)
+        {
+            DrawCamera(b);
+            return;
+        }
         DrawPlayers(b);
         DrawOptions(b);
         DrawDetails(b);
@@ -208,6 +216,38 @@ internal sealed class Wardrobe(Session session) : IDisposable
         b.Label(L("LOCAL FILES   ", "本地文件   ") + session.Library.Models.Count, 906, 605, 180, 34, 14, Muted, TextAnchor.MiddleRight, true);
     }
 
+    private void DrawCamera(Board b)
+    {
+        var settings = Settings.Camera;
+        b.Label(L("CAMERA", "视角设置"), 32, 105, 210, 40, 21, Cream, TextAnchor.MiddleLeft, true);
+        b.Button(L("Back to models", "返回模型选择"), 20, 159, 220, 46, () => { cameraPanel = false; dirty = true; });
+        b.Label(L("View mode", "视角模式"), 290, 104, 400, 36, 20, Cream, TextAnchor.MiddleLeft, true);
+        void Mode(int i, ViewMode mode, string name) =>
+            b.Button(name, 290 + i * 138, 151, 128, 46, () => { settings.Mode = mode; Save(); }, settings.Mode == mode);
+        Mode(0, ViewMode.First, L("First person", "第一人称"));
+        Mode(1, ViewMode.Rear, L("Behind", "第三人称背面"));
+        Mode(2, ViewMode.Front, L("Front", "第三人称正面"));
+        void Adjust(int y, string label, float value, float step, Action<float> set)
+        {
+            b.Label(label, 290, y, 183, 42, 17, Cream);
+            b.Button("−", 476, y, 42, 42, () => { set(value - step); Save(); });
+            b.Label($"{value:0.0} m", 518, y, 134, 42, 18, Mint, TextAnchor.MiddleCenter);
+            b.Button("+", 652, y, 42, 42, () => { set(value + step); Save(); });
+        }
+        Adjust(234, L("Distance", "镜头距离"), settings.Distance, .2f, v => settings.Distance = v);
+        Adjust(296, L("Left / right", "左右偏移"), settings.Shoulder, .1f, v => settings.Shoulder = v);
+        Adjust(358, L("Height", "高度偏移"), settings.Height, .1f, v => settings.Height = v);
+        b.Button(settings.Remember ? L("Remember view   ON", "记住视角   开") : L("Remember view   OFF", "记住视角   关"),
+            290, 446, 404, 46, () => { settings.Remember = !settings.Remember; Save(); }, settings.Remember);
+        b.Button(L("Reset camera position", "重置镜头位置"), 290, 511, 404, 46, () => { settings.Reset(); Save(); });
+        b.Label(L("WHILE PLAYING", "操作说明"), 754, 108, 330, 36, 16, Gold, TextAnchor.MiddleLeft, true);
+        b.Label(L("F5   Cycle views\n\nWheel   Zoom\n\nHold Alt and move the mouse to look around. Release to return.\n\nThe game controls the camera during special interactions and spectating.",
+            "F5   切换视角\n\n滚轮   调整距离\n\n按住 Alt 并移动鼠标可环视，松开后回到跟随视角。\n\n特殊交互及观战时由游戏控制镜头。"),
+            754, 163, 316, 370, 17, Cream, TextAnchor.UpperLeft, false, true);
+        b.Label(L("Camera changes are local. Close F8 to play.", "视角仅对自己生效。关闭 F8 后继续游戏。"),
+            28, 596, 1040, 36, 16, Muted);
+    }
+
     private void DrawPlayers(Board b)
     {
         void Row(float y, string title, string value, Target which, ulong id = 0)
@@ -220,6 +260,7 @@ internal sealed class Wardrobe(Session session) : IDisposable
         }
         b.Label(L("YOUR APPEARANCE", "我的外观"), 24, 94, 211, 32, 14, Muted, TextAnchor.MiddleLeft, true);
         Row(132, L("My model", "我的模型"), Name(Settings.Mine), Target.Mine);
+        b.Button(L("Camera   F5", "视角设置   F5"), 18, 552, 226, 35, () => { cameraPanel = true; dirty = true; });
         b.Label(L("MISSING MODELS", "缺失模型时显示"), 24, 204, 220, 32, 14, Muted, TextAnchor.MiddleLeft, true);
         Row(241, L("Default fallback", "全局回退"), Name(Settings.Default), Target.Default);
         var players = session.Peers;

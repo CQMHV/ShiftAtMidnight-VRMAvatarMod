@@ -12,6 +12,7 @@ public sealed class Selections
     public Dictionary<ulong, string> Players { get; set; } = new();
     public string Language { get; set; } = "en";
     public bool Share { get; set; } = true;
+    public CameraSettings Camera { get; set; } = new();
 
     public string Unmatched(Func<string, bool> available) =>
         ModelChecks.IsModelId(Default) && available(Default) ? Default : "";
@@ -26,6 +27,7 @@ public sealed class Selections
 
     private void Validate()
     {
+        Camera ??= new CameraSettings();
         static bool Choice(string value) => value == "" || ModelChecks.IsModelId(value);
         if (!Choice(Mine) || !Choice(Default) || Language is not ("en" or "zh") || Players == null ||
             Players.Any(p => p.Key == 0 || !Choice(p.Value)))
@@ -38,12 +40,14 @@ public sealed class Selections
         var data = JsonSerializer.Deserialize<Selections>(File.ReadAllText(path))
                    ?? throw new InvalidDataException("Empty preferences");
         data.Validate();
+        if (data.Camera.Remember) data.Camera.Mode = data.Camera.SavedMode;
         return data;
     }
 
     public void Save(string path)
     {
         Validate();
+        Camera.SavedMode = Camera.Remember ? Camera.Mode : ViewMode.First;
         string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {

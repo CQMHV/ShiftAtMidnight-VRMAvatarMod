@@ -24,7 +24,7 @@ public sealed class Plugin : BasePlugin
             () => typeof(Paths).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
                 ?? typeof(Paths).Assembly.GetName().Version?.ToString()));
         driver = AddComponent<Driver>();
-        Log.LogInfo($"{ModInfo.Title} ready. F8 opens the wardrobe.");
+        Log.LogInfo($"{ModInfo.Title} ready. F5 cycles views. F8 opens the wardrobe.");
     }
 
     // A stripped Unity build may omit either getter. Probe only during startup.
