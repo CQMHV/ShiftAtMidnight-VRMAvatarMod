@@ -8,6 +8,7 @@ Use the same Windows x64 ZIP for all game versions. The mod does not block unfam
 
 | Game | AvatarMod | Result | Scope |
 | --- | --- | --- | --- |
+| Unconfirmed builds | 0.2.0 | Untested in game | Compiled against two sets of BepInEx 6.0.0-be.788 references. Their game versions could not be confirmed. |
 | 1.0.3 | 0.1.0 | Untested in game | Compiled against local BepInEx 6.0.0-be.788 references. Compilation alone does not confirm gameplay. |
 | 1.1.0 | 0.1.0 | Untested | No in-game report for this combination. |
 | 1.1.4 | 0.1.0 | Untested | No in-game report for this combination. |

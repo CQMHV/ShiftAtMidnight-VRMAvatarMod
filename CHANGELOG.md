@@ -5,13 +5,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
 ### Added
 
-- The startup log reports AvatarMod, game, Unity and BepInEx versions for compatibility reports.
+- The `[Compatibility]` line in `BepInEx/LogOutput.log` reports the AvatarMod, game, Unity and BepInEx versions.
+- A [compatibility guide](https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/blob/v0.2.0/docs/Compatibility.md) and [report form](https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/issues/new?template=compatibility.yml) let players share working builds and report problems.
 
 ### Changed
 
 - A missing lobby API stops lobby polling until restart while local avatar updates continue. The F8 menu reports disabled lobby sync or player binding.
+- Startup messages no longer include the local model directory.
+
+This release has not been tested in game. See the [installation guide](https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/blob/v0.2.0/README.md#play) before upgrading.
 
 ## [0.1.0] - 2026-12-15
 
@@ -23,5 +29,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Share model IDs through the Steam lobby. Teammates with the mod use their own local copies of matching avatars. Sharing is enabled by default and can be turned off. Model files stay on your device.
 - Set a global fallback avatar and override it for individual teammates whose models are missing locally. Preferences are saved on your device.
 
-[Unreleased]: https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/compare/v0.1.0...main
+[Unreleased]: https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/compare/v0.2.0...main
+[0.2.0]: https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/CQMHV/ShiftAtMidnight-AvatarMod/releases/tag/v0.1.0
