@@ -17,6 +17,8 @@ Use one Windows x64 package across game versions. Unlisted versions can load but
 3. Put a trusted, self-contained `.vrm` file in the adjacent `Models/` directory. No avatar is included.
 4. Open **F8 → My model**, choose a model and click **Wear this model**. Select **Refresh** after changing files.
 
+In the development build, close the menu during a shift and press **F5** to cycle through rear, front and first-person views. Scroll to zoom or hold **Alt** and move the mouse to orbit. Open **F8 → Camera** to adjust the camera position and enable **Remember view** across sessions.
+
 The default ID is derived from the file contents. For a custom ID, put one model and an [optional avatar.json](docs/Models.md) in a dedicated subdirectory. Neither Unity nor an authoring SDK is required to play.
 
 ### Multiplayer and privacy

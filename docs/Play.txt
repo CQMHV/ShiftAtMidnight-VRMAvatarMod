@@ -24,7 +24,8 @@ Shift At Midnight Avatar Mod  |  Windows x64
 
 排查和卸载
 F8 没反应时先检查目录是否多套了一层，再查看 BepInEx\LogOutput.log。
-菜单有模型但第一人称看不到全身时，请让队友从第三人称确认。
+进入班次并关闭菜单后，按 F5 依次切换背后、正面、第一人称。滚轮调整距离，按住 Alt 移动鼠标环视。
+在 F8 → 视角设置 中调整镜头位置。想在下次启动时继续使用当前视角，请打开“记住视角”。
 退出游戏后将 ShiftAtMidnight-AvatarMod 文件夹移出 plugins 即可停用。
 配置保存在 BepInEx\config\shiftatmidnight.avatarmod.json。
 如需源码，请在 GitHub 对应版本的发布页下载 Source code。模型需自行准备。
@@ -35,6 +36,9 @@ English
 3. Extract the archive and merge its BepInEx folder into the folder containing ShiftAtMidnight.exe.
 4. Put a trusted, self-contained VRM 1.0 file in BepInEx\plugins\ShiftAtMidnight-AvatarMod\Models.
 5. Press F8, choose My model, select the avatar and click Wear this model. Use Refresh after adding files.
+   Close the menu during a shift. Press F5 to cycle through rear, front and first-person views.
+   Scroll to zoom or hold Alt and move the mouse to orbit. Open F8 → Camera to adjust the position
+   and turn on Remember view to keep the selected view across sessions.
 6. Sharing is on by default. Teammates need the mod and a local matching avatar. No files are sent.
    Configure a default or per-player fallback in F8. To assign an ID, put one VRM and an avatar.json
    containing {"id":"studio.name"} in a dedicated subfolder.

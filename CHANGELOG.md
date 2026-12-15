@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- VRM hands automatically align to the wrists and blend between relaxed, one-handed and two-handed poses using the avatar's finger bones. No animation files are needed.
+
+- Press **F5** during gameplay to cycle between first-person, rear and front views. Use the mouse wheel to zoom, hold Alt to orbit, or open **F8 → Camera** to adjust the position and remember the view across sessions.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added
