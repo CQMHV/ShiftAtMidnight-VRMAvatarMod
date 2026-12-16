@@ -41,7 +41,24 @@ internal sealed class ModelAssets : IDisposable
     private T Own<T>(T resource) where T : Object
     {
         owned.Add(resource);
+        // Unity cannot trace this managed cache while no scene renderer references the asset.
+        // The last user releases it explicitly in Dispose.
+        resource.hideFlags |= HideFlags.DontUnloadUnusedAsset;
         return resource;
+    }
+
+    public bool IsUsable
+    {
+        get
+        {
+            if (groups.Count == 0 || owned.Count == 0) return false;
+            foreach (var asset in owned)
+                if (!asset) return false;
+            foreach (var group in groups)
+                if (group.Mesh.vertexCount == 0 || group.Mesh.subMeshCount != group.Materials.Length ||
+                    group.Mesh.blendShapeCount < group.Face.Length) return false;
+            return true;
+        }
     }
 
     public static unsafe Texture2D MakeTexture(Map map)
@@ -164,6 +181,7 @@ internal sealed class ModelAssets : IDisposable
 
     public (Transform[] Nodes, Dictionary<BoneSlot, Transform> Slots) Instantiate(Transform parent, int layer, FacePlayer face)
     {
+        if (!IsUsable) throw new InvalidDataException("Incomplete VRM assets before binding");
         var nodes = new Transform[Parts.Length];
         var target = new Dictionary<BoneSlot, Transform>();
         for (int i = 0; i < nodes.Length; i++)
@@ -194,6 +212,8 @@ internal sealed class ModelAssets : IDisposable
                 var skin = go.AddComponent<SkinnedMeshRenderer>();
                 skin.sharedMesh = g.Mesh;
                 if (g.Bones.Length > 0) skin.bones = g.Bones.Select(b => transforms[b]).ToArray();
+                if (!skin.sharedMesh || skin.sharedMesh.blendShapeCount < g.Face.Length)
+                    throw new InvalidDataException("Incomplete VRM skin before facial animation");
                 if (g.Face.Length > 0) face.Add(skin, g.Face);
                 skin.updateWhenOffscreen = true;
                 renderer = skin;
@@ -209,7 +229,13 @@ internal sealed class ModelAssets : IDisposable
 
     public void Dispose()
     {
-        for (int i = owned.Count - 1; i >= 0; --i) if (owned[i]) Object.Destroy(owned[i]);
+        for (int i = owned.Count - 1; i >= 0; --i)
+        {
+            var asset = owned[i];
+            if (!asset) continue;
+            asset.hideFlags &= ~HideFlags.DontUnloadUnusedAsset;
+            Object.Destroy(asset);
+        }
         owned.Clear();
     }
 }

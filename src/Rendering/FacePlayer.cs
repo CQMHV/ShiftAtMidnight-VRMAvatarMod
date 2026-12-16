@@ -33,13 +33,22 @@ internal sealed class FacePlayer(PlayerManager player)
         try
         {
             foreach (var (skin, shapes, last) in targets)
-            for (int i = 0; i < shapes.Length; i++)
             {
-                var bind = shapes[i];
-                float weight = motion.Weight(bind.Key, bind.Binary) * bind.Weight * 100;
-                if (last[i] == weight) continue;
-                skin.SetBlendShapeWeight(i, weight);
-                last[i] = weight;
+                bool checkedMesh = false;
+                for (int i = 0; i < shapes.Length; i++)
+                {
+                    var bind = shapes[i];
+                    float weight = motion.Weight(bind.Key, bind.Binary) * bind.Weight * 100;
+                    if (last[i] == weight) continue;
+                    if (!checkedMesh)
+                    {
+                        var mesh = skin ? skin.sharedMesh : null;
+                        if (!mesh || mesh.blendShapeCount < shapes.Length) break;
+                        checkedMesh = true;
+                    }
+                    skin.SetBlendShapeWeight(i, weight);
+                    last[i] = weight;
+                }
             }
         }
         catch (Exception e)

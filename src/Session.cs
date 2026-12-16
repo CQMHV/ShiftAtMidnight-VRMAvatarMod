@@ -154,6 +154,16 @@ internal sealed class Session : IDisposable
 
     private void Reconcile()
     {
+        foreach (var id in assets.Where(pair => !pair.Value.IsUsable).Select(pair => pair.Key).ToArray())
+        {
+            Plugin.Logger.LogWarning($"Reloading invalidated VRM assets for {id}");
+            foreach (var key in views.Keys.Where(k => views[k].ModelId == id).ToArray()) Remove(key);
+            foreach (var key in pets.Keys.Where(k => pets[k].ModelId == id).ToArray()) RemovePet(key);
+            foreach (var key in creatures.Keys.Where(k => creatures[k].ModelId == id).ToArray()) RemoveCreature(key);
+            foreach (var key in bindingErrors.Keys.Where(k => bindingErrors[k] == id).ToArray()) bindingErrors.Remove(key);
+            assets[id].Dispose();
+            assets.Remove(id);
+        }
         var needed = new HashSet<string>();
         var keep = new HashSet<int>();
         var peers = new List<Peer>();
@@ -384,6 +394,11 @@ internal sealed class Session : IDisposable
         try
         {
             shared = new ModelAssets(task.GetAwaiter().GetResult());
+            if (!shared.IsUsable)
+            {
+                shared.Dispose();
+                throw new InvalidDataException("VRM assets incomplete after creation");
+            }
             assets.Add(modelId, shared);
             return shared;
         }
