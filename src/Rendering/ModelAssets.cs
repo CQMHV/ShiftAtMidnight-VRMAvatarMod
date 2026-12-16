@@ -95,10 +95,12 @@ internal sealed class ModelAssets : IDisposable
         {
             mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             Float("_Surface", 1);
-            Float("_ZWrite", 0);
+            Float("_ZWrite", m.TransparentWithZWrite ? 1 : 0);
             Float("_SrcBlend", (float)BlendMode.SrcAlpha);
             Float("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-            mat.renderQueue = (int)RenderQueue.Transparent;
+            // UniVRM draws depth-writing blends at the start of Unity's transparent range.
+            int queue = m.TransparentWithZWrite ? (int)RenderQueue.GeometryLast + 1 : (int)RenderQueue.Transparent;
+            mat.renderQueue = queue + m.RenderQueueOffset;
         }
         return mat;
     }

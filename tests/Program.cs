@@ -384,6 +384,29 @@ try
             return VrmFile.Read(output, "studio.test");
         }
         void Bad(Action<System.Text.Json.Nodes.JsonNode> change, string name) => Reject(() => Changed(change), name);
+        Finish Material(string mode, string toon = null) => Changed(j =>
+        {
+            var m = j["materials"][0];
+            m["alphaMode"] = mode;
+            if (toon != null)
+                m["extensions"] = new System.Text.Json.Nodes.JsonObject
+                {
+                    ["VRMC_materials_mtoon"] = System.Text.Json.Nodes.JsonNode.Parse(toon)
+                };
+        }).Materials.Single();
+        const string depth = """{"specVersion":"1.0","transparentWithZWrite":true,"renderQueueOffsetNumber":1}""";
+        Require(Material("BLEND", depth) is { TransparentWithZWrite: true, RenderQueueOffset: 1,
+            Mode: SurfaceMode.Transparent, DoubleSided: true, Texture: 0 }, "MToon depth-writing blend");
+        Require(Material("BLEND", """{"transparentWithZWrite":true}""") is
+            { TransparentWithZWrite: true, RenderQueueOffset: 0 }, "MToon default depth queue");
+        Require(Material("BLEND", """{"renderQueueOffsetNumber":-4}""") is
+            { TransparentWithZWrite: false, RenderQueueOffset: -4 }, "MToon regular blend");
+        Require(Material("BLEND") is { TransparentWithZWrite: false, RenderQueueOffset: 0 }, "glTF blend defaults");
+        Require(Material("BLEND", """{"transparentWithZWrite":true,"renderQueueOffsetNumber":10}""").RenderQueueOffset == 9
+            && Material("BLEND", """{"renderQueueOffsetNumber":-10}""").RenderQueueOffset == -9, "MToon queue limits");
+        foreach (var mode in new[] { "MASK", "OPAQUE" })
+            Require(Material(mode, depth) is { TransparentWithZWrite: false, RenderQueueOffset: 0 }, "ignore blend settings on " + mode);
+        Reject(() => Material("BLEND", """{"transparentWithZWrite":"true"}"""), "invalid MToon depth flag");
         void AddSpring(System.Text.Json.Nodes.JsonNode j)
         {
             j["extensions"]["VRMC_springBone"] = System.Text.Json.Nodes.JsonNode.Parse("""

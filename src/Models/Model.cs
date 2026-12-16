@@ -52,6 +52,8 @@ namespace ShiftAtMidnight.VRMAvatarMod.Models
         public int Texture;
         public SurfaceMode Mode;
         public bool DoubleSided;
+        public bool TransparentWithZWrite;
+        public int RenderQueueOffset;
         public float Cutoff;
         public float[] Color, TilingOffset;
     }

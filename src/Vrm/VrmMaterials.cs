@@ -85,6 +85,14 @@ internal sealed partial class VrmReader
                         "BLEND" => SurfaceMode.Transparent,
                         _ => throw new InvalidDataException("Invalid alphaMode")
                     };
+                if (f.Mode == SurfaceMode.Transparent &&
+                    m.TryGetProperty("extensions", out var materialExtensions) &&
+                    materialExtensions.TryGetProperty("VRMC_materials_mtoon", out var toon))
+                {
+                    f.TransparentWithZWrite = toon.TryGetProperty("transparentWithZWrite", out var write) && write.GetBoolean();
+                    int offset = Int(toon, "renderQueueOffsetNumber");
+                    f.RenderQueueOffset = f.TransparentWithZWrite ? Math.Clamp(offset, 0, 9) : Math.Clamp(offset, -9, 0);
+                }
                 // MToon 1.0 also stores its base color and alpha in the glTF material.
                 if (!m.TryGetProperty("pbrMetallicRoughness", out var pbr)) continue;
                 f.Color = Values(pbr, "baseColorFactor", 1, 1, 1, 1);

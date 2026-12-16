@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed transparent hair and other overlapping surfaces drawing in the wrong order by honoring MToon depth writing and render queue offsets.
+
 ## [1.0.1] - 2026-12-16
 
 ### Changed
