@@ -41,3 +41,13 @@ The loader reads the binary glTF container and VRMC_vrm 1.0 humanoid mapping. Us
 The mod animates mapped finger joints and simulates embedded VRMC_springBone 1.0 chains with sphere and capsule colliders. For automatic blinking, we recommend binding blink or both blinkLeft and blinkRight. For speech, bind aa, ih, ou, ee and oh. The reader uses VRM 1.0 preset morphTargetBinds with dense or sparse position and normal deltas. Use a trusted local model. External resources, compressed geometry, sparse base geometry, rotated texture transforms, additional UV sets, custom expressions and special MToon effects are unsupported. A thumbnail alone does not guarantee the body can be loaded.
 
 加载器读取 VRM 1.0 的人形骨骼映射。推荐使用三角形列表、法线、内嵌 PNG 或 JPEG 贴图、第一组 UV，每顶点最多四个骨骼权重。模型主色、主贴图、透明和双面设置由游戏的 URP/Lit 渲染。模组自动驱动已映射的指骨，并模拟模型中 VRMC_springBone 1.0 的弹簧链、球形和胶囊碰撞体。自动眨眼建议绑定 blink 或同时绑定 blinkLeft 和 blinkRight。语音口型使用 aa、ih、ou、ee 和 oh。读取器支持 VRM 1.0 预设表情的 morphTargetBinds，可使用稠密或稀疏的位置和法线差值。只使用可信模型。暂不支持外部资源、压缩网格、稀疏基础几何、旋转纹理变换、额外 UV 通道、自定义表情和 MToon 特效。能看到缩略图只表示元数据可读。
+
+## Automatic expression matching / 自动表情匹配
+
+Explicit VRM bindings take priority. If no blink is bound, the mod looks for `vrc.blink` first, then `まばたき`. Missing vowels are matched individually. Matching uses whole names in mesh `extras.targetNames`, ignoring case. The mod never edits the VRM.
+
+优先使用 VRM 已绑定的表情。没有眨眼绑定时，先找 `vrc.blink`，再找 `まばたき`。缺少的元音逐个匹配。模组读取网格 `extras.targetNames` 中的完整名称，忽略大小写，不修改 VRM 文件。
+
+| VRM | aa | ih | ou | ee | oh |
+| --- | --- | --- | --- | --- | --- |
+| VRChat | vrc.v_aa | vrc.v_ih | vrc.v_ou | vrc.v_e | vrc.v_oh |

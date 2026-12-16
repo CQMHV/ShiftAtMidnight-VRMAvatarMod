@@ -426,6 +426,35 @@ try
             expressions[0].Weight == .75f && expressions[0].Positions[3] == -1, "sparse mirrored blink");
         Require(expressions[1].Key == Preset.Aa && expressions[1].Normals.Length == 9, "dense mouth normals");
         Bad(j => { AddFace(j); j["accessors"][7]["sparse"]["indices"]["byteOffset"] = 3; }, "bad sparse index range");
+        void NamedFace(System.Text.Json.Nodes.JsonNode j)
+        {
+            AddFace(j);
+            j["meshes"][0]["extras"] = System.Text.Json.Nodes.JsonNode.Parse("""
+                {"targetNames":["まばたき","vrc.Blink","vrc.v_aa","vrc.v_ih","vrc.v_ou","vrc.v_e","vrc.v_oh"]}
+                """);
+            var targets = j["meshes"][0]["primitives"][0]["targets"].AsArray();
+            for (int i = 0; i < 5; i++) targets.Add(System.Text.Json.Nodes.JsonNode.Parse("""{"POSITION":7}"""));
+        }
+        var partial = Changed(NamedFace).Groups[0].Shapes;
+        Require(partial.Length == 6 && partial.Single(s => s.Key == Preset.Blink).Binary &&
+            partial.Single(s => s.Key == Preset.Aa).Normals != null, "explicit VRM bindings win per preset");
+        var named = Changed(j =>
+        {
+            NamedFace(j);
+            j["extensions"]["VRMC_vrm"].AsObject().Remove("expressions");
+        }).Groups[0].Shapes;
+        Require(named.Single(s => s.Key == Preset.Blink).Normals != null &&
+            named.Select(s => s.Key).SequenceEqual(new[] { Preset.Blink, Preset.Aa, Preset.Ih, Preset.Ou, Preset.Ee, Preset.Oh }),
+            "VRChat blink beats earlier MMD name and all five vowels resolve without expressions");
+        var mmd = Changed(j =>
+        {
+            NamedFace(j);
+            j["extensions"]["VRMC_vrm"]["expressions"]["preset"].AsObject().Clear();
+            j["meshes"][0]["extras"]["targetNames"][1] = "vrc.blinkLeft";
+            j["meshes"][0]["extras"]["targetNames"][2] = "あ";
+        }).Groups[0].Shapes;
+        Require(mmd.Single(s => s.Key == Preset.Blink).Normals == null && !mmd.Any(s => s.Key == Preset.Aa),
+            "MMD blink only, no partial names or MMD vowels");
         Finish Material(string mode, string toon = null) => Changed(j =>
         {
             var m = j["materials"][0];

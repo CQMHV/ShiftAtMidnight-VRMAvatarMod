@@ -14,6 +14,7 @@ internal sealed partial class VrmReader
     {
         if (vrm.TryGetProperty("expressions", out var all) && all.TryGetProperty("preset", out var presets))
             ReadPresets(presets);
+        BindMissingExpressions();
     }
 
     private void ReadPresets(JsonElement presets)
@@ -38,6 +39,57 @@ internal sealed partial class VrmReader
                 if (!expressions.TryGetValue(node, out var list)) expressions[node] = list = new();
                 list.Add(new Bind(preset, index, weight, binary));
             }
+        }
+    }
+
+    private void BindMissingExpressions()
+    {
+        var assigned = new HashSet<Preset>();
+        foreach (var list in expressions.Values)
+            foreach (var bind in list) assigned.Add(bind.Preset);
+        if (assigned.Contains(Preset.Left) || assigned.Contains(Preset.Right)) assigned.Add(Preset.Blink);
+        var missing = new Dictionary<string, Preset>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["vrc.blink"] = Preset.Blink, ["まばたき"] = Preset.Blink,
+            ["vrc.v_aa"] = Preset.Aa, ["vrc.v_ih"] = Preset.Ih, ["vrc.v_ou"] = Preset.Ou,
+            ["vrc.v_e"] = Preset.Ee, ["vrc.v_oh"] = Preset.Oh
+        };
+        foreach (var (name, key) in missing.ToArray())
+            if (assigned.Contains(key)) missing.Remove(name);
+        if (missing.Count == 0) return;
+
+        // Pick the blink convention across the entire avatar before binding any mesh.
+        var candidates = new List<(int Node, Bind Bind, bool Mmd)>();
+        bool vrcBlink = false;
+        foreach (var instance in instances)
+        {
+            var mesh = At(root.GetProperty("meshes"), instance.Mesh);
+            if (!mesh.TryGetProperty("extras", out var extras) || extras.ValueKind != JsonValueKind.Object ||
+                !extras.TryGetProperty("targetNames", out var names) || names.ValueKind != JsonValueKind.Array) continue;
+            int limit = names.GetArrayLength();
+            foreach (var primitive in mesh.GetProperty("primitives").EnumerateArray())
+                limit = primitive.TryGetProperty("targets", out var targets) && targets.ValueKind == JsonValueKind.Array
+                    ? Math.Min(limit, targets.GetArrayLength()) : 0;
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            int index = -1;
+            foreach (var item in names.EnumerateArray())
+            {
+                if (++index >= limit) break;
+                if (item.ValueKind != JsonValueKind.String) continue;
+                string name = item.GetString();
+                if (!missing.TryGetValue(name, out var key) || !seen.Add(name)) continue;
+                bool mmd = name == "まばたき";
+                if (key == Preset.Blink && !mmd) vrcBlink = true;
+                candidates.Add((instance.Node, new Bind(key, index, 1, false), mmd));
+            }
+        }
+        int total = expressions.Values.Sum(list => list.Count);
+        foreach (var (node, bind, mmd) in candidates)
+        {
+            if (mmd && vrcBlink) continue;
+            Require(++total <= 1024, "Too many expression bindings");
+            if (!expressions.TryGetValue(node, out var list)) expressions[node] = list = new();
+            list.Add(bind);
         }
     }
 
