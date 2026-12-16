@@ -5,6 +5,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-17
+
+### Added
+
+- Choose separate models in **F8 → Rats & cockroaches**. Rats keep their appearance when carried or thrown.
+- Guests follow the Steam lobby host by default. **Ignore host** uses personal choices for both species until you leave.
+- If the host has no shared choice or you lack the matching file, each species uses your selection, then the game original. An explicit original from the host takes priority.
+- Creature models follow the original body, head and limb poses. Cockroaches use the front and rear pairs of legs to guide the VRM's arms and legs.
+
+### Fixed
+
+- Size first-person held rats using the original spine and the VRM's torso proportions.
+- Keep cached VRM meshes, materials and textures alive across scene cleanup and rebuild invalid assets before reusing them.
+- Keep first-person held items hidden while the UI camera renders in rear and front third-person views.
+
 ## [1.1.0] - 2026-12-16
 
 ### Added
@@ -68,7 +83,8 @@ This release has not been tested in game. See the [installation guide](https://g
 - Share model IDs through the Steam lobby. Teammates with the mod use their own local copies of matching avatars. Sharing is enabled by default and can be turned off. Model files stay on your device.
 - Set a global fallback avatar and override it for individual teammates whose models are missing locally. Preferences are saved on your device.
 
-[Unreleased]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.1.0...main
+[Unreleased]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.2.0...main
+[1.2.0]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v0.2.0...v1.0.0
