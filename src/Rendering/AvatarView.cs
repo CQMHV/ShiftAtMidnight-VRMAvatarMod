@@ -30,7 +30,7 @@ internal sealed class AvatarView : IDisposable
     public string ModelId { get; }
     public bool Alive => anchor && source && srcHip && dstHip;
 
-    public AvatarView(ThirdPersonManager owner, ModelAssets model, string modelId)
+    public AvatarView(PlayerManager player, ThirdPersonManager owner, ModelAssets model, string modelId)
     {
         ModelId = modelId;
         var body = owner.bodyAnim.transform;
@@ -43,7 +43,7 @@ internal sealed class AvatarView : IDisposable
         try
         {
             anchor.transform.SetParent(body, false);
-            face = new FacePlayer();
+            face = new FacePlayer(player);
             var (nodes, target) = model.Instantiate(anchor.transform, shell.gameObject.layer, face);
             var bones = source.bones;
             var bind = ReadBindPose(source.sharedMesh, bones.Length);

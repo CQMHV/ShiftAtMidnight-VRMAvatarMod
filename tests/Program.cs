@@ -70,19 +70,27 @@ try
     string settings = Path.Combine(directory, "preferences.json");
     prefs.Save(settings);
     prefs.Language = "zh";
-    Require(prefs.AutoBlink, "expressions enabled by default");
-    prefs.AutoBlink = false;
+    Require(prefs.AutoBlink && prefs.LipSync, "expressions enabled by default");
+    prefs.AutoBlink = prefs.LipSync = false;
     prefs.Save(settings);
     var loaded = Selections.Load(settings, false);
-    Require(!loaded.AutoBlink, "expression toggles persist");
+    Require(!loaded.AutoBlink && !loaded.LipSync, "expression toggles persist");
     var face = new FaceMotion();
     float peak = 0;
     for (int frame = 0; frame < 250; frame++)
     {
-        face.Step(1f / 60, true);
+        face.Step(1f / 60, true, default);
         peak = Math.Max(peak, face.Weight(Preset.Blink, false));
     }
     Require(peak == 1, "automatic blink reaches full closure");
+    face.Step(.1f, false, VoiceSample.FromLevel(.1f));
+    Require(face.Weight(Preset.Blink, false) == 0 && face.Weight(Preset.Aa, true) == 1, "separate face controls");
+    for (int frame = 0; frame < 10; frame++) face.Step(.1f, false, default);
+    Require(face.Weight(Preset.Aa, false) == 0, "silent mouth");
+    var bins = new float[512];
+    Require(VoiceSample.FromSpectrum(bins, 48000).Level == 0, "silent spectrum");
+    bins[5] = .05f;
+    Require(VoiceSample.FromSpectrum(bins, 48000) == new VoiceSample(1, Preset.Ou), "low band vowel");
     Require(loaded.Mine == modelId && loaded.Players[3] == "" && loaded.Language == "zh", "preferences survive atomic replace");
     Require(HandPose.Held(false, false) == (false, false), "empty hands");
     Require(HandPose.Held(true, false) == (false, true), "right hand holds one item");
@@ -403,7 +411,8 @@ try
         void AddFace(System.Text.Json.Nodes.JsonNode j)
         {
             j["extensions"]["VRMC_vrm"]["expressions"] = System.Text.Json.Nodes.JsonNode.Parse("""
-                {"preset":{"blink":{"isBinary":true,"morphTargetBinds":[{"node":15,"index":0,"weight":0.75}]}}}
+                {"preset":{"blink":{"isBinary":true,"morphTargetBinds":[{"node":15,"index":0,"weight":0.75}]},
+                           "aa":{"morphTargetBinds":[{"node":15,"index":1,"weight":1}]}}}
                 """);
             j["meshes"][0]["primitives"][0]["targets"] = System.Text.Json.Nodes.JsonNode.Parse(
                 """[{"POSITION":7},{"POSITION":0,"NORMAL":1}]""");
@@ -413,8 +422,9 @@ try
                 """));
         }
         var expressions = Changed(AddFace).Groups[0].Shapes;
-        Require(expressions.Length == 1 && expressions[0].Key == Preset.Blink && expressions[0].Binary &&
+        Require(expressions.Length == 2 && expressions[0].Key == Preset.Blink && expressions[0].Binary &&
             expressions[0].Weight == .75f && expressions[0].Positions[3] == -1, "sparse mirrored blink");
+        Require(expressions[1].Key == Preset.Aa && expressions[1].Normals.Length == 9, "dense mouth normals");
         Bad(j => { AddFace(j); j["accessors"][7]["sparse"]["indices"]["byteOffset"] = 3; }, "bad sparse index range");
         Finish Material(string mode, string toon = null) => Changed(j =>
         {

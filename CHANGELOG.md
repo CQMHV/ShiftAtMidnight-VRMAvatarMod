@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Automatic blinking for VRM 1.0 avatars with preset morph bindings. Toggle it in F8 → Camera & face.
+- Automatic blinking and game voice lip sync for VRM 1.0 avatars with preset morph bindings. Each feature has its own switch in F8 → Camera & face.
 
 ### Fixed
 

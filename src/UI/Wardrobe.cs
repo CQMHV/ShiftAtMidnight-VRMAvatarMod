@@ -223,6 +223,8 @@ internal sealed class Wardrobe(Session session) : IDisposable
         b.Label(L("Expressions", "表情设置"), 32, 246, 210, 40, 20, Cream, TextAnchor.MiddleLeft, true);
         b.Button(Settings.AutoBlink ? L("Auto blink   ON", "自动眨眼   开") : L("Auto blink   OFF", "自动眨眼   关"),
             20, 292, 220, 44, () => { Settings.AutoBlink = !Settings.AutoBlink; Save(); }, Settings.AutoBlink);
+        b.Button(Settings.LipSync ? L("Lip sync   ON", "语音口型   开") : L("Lip sync   OFF", "语音口型   关"),
+            20, 347, 220, 44, () => { Settings.LipSync = !Settings.LipSync; Save(); }, Settings.LipSync);
         b.Button(L("Back to models", "返回模型选择"), 20, 159, 220, 46, () => { cameraPanel = false; dirty = true; });
         b.Label(L("View mode", "视角模式"), 290, 104, 400, 36, 20, Cream, TextAnchor.MiddleLeft, true);
         void Mode(int i, ViewMode mode, string name) =>

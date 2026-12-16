@@ -13,6 +13,7 @@ public sealed class Selections
     public string Language { get; set; } = "en";
     public bool Share { get; set; } = true;
     public bool AutoBlink { get; set; } = true;
+    public bool LipSync { get; set; } = true;
     public CameraSettings Camera { get; set; } = new();
 
     public string Unmatched(Func<string, bool> available) =>

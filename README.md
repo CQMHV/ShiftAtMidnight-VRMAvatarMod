@@ -18,7 +18,7 @@ Use one Windows x64 package across game versions. Unlisted versions can load but
 
 Close the menu during a shift and press **F5** to cycle through rear, front and first-person views. Scroll to zoom or hold **Alt** and move the mouse to orbit. Open **F8 → Camera & face** to adjust the camera position and enable **Remember view** across sessions.
 
-Auto blink is on by default. Toggle it in **F8 → Camera & face**.
+Auto blink and lip sync are on by default. Toggle each in **F8 → Camera & face**. Your avatar opens its mouth with transmitted voice level. Teammates use approximate vowel shapes from incoming game voice. The mod does not open a microphone, save audio or send extra voice data. Live voice animation is pending playtesting.
 
 The default ID is derived from the file contents. For a custom ID, put one model and an [optional avatar.json](docs/Models.md) in a dedicated subdirectory. Neither Unity nor an authoring SDK is required to play.
 

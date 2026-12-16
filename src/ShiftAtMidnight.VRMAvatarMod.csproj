@@ -4,6 +4,7 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
     <ItemGroup>
+        <Interop Include="PhotonVoice;PhotonVoice.API;PhotonVoice.Fusion;UnityEngine.AudioModule"/>
         <Reference Include="$(BepRoot)/core/BepInEx.Core.dll;$(BepRoot)/core/BepInEx.Unity.IL2CPP.dll;$(BepRoot)/core/BepInEx.Unity.Common.dll;$(BepRoot)/core/Il2CppInterop.Runtime.dll;$(BepRoot)/core/Il2CppInterop.Common.dll">
             <Private>false</Private>
         </Reference>

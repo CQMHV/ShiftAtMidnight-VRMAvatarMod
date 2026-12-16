@@ -21,7 +21,8 @@ internal sealed partial class VrmReader
         int total = 0;
         bool combined = false;
         foreach (var (key, preset) in new[] {
-            ("blink", Preset.Blink), ("blinkLeft", Preset.Left), ("blinkRight", Preset.Right) })
+            ("blink", Preset.Blink), ("blinkLeft", Preset.Left), ("blinkRight", Preset.Right),
+            ("aa", Preset.Aa), ("ih", Preset.Ih), ("ou", Preset.Ou), ("ee", Preset.Ee), ("oh", Preset.Oh) })
         {
             if (combined && preset is Preset.Left or Preset.Right) continue;
             if (!presets.TryGetProperty(key, out var entry) || !entry.TryGetProperty("morphTargetBinds", out var binds)) continue;

@@ -181,7 +181,7 @@ internal sealed class Session : IDisposable
                 }
                 var shared = Acquire(wanted);
                 if (shared == null) continue;
-                try { views.Add(id, new AvatarView(third, shared, wanted)); }
+                try { views.Add(id, new AvatarView(manager, third, shared, wanted)); }
                 catch
                 {
                     bindingErrors[id] = wanted;
