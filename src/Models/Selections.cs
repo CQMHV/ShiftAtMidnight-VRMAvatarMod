@@ -15,7 +15,6 @@ public sealed class Selections
     public Dictionary<ulong, string> PetOverrides { get; set; } = new();
     public string Default { get; set; } = "";
     public Dictionary<ulong, string> Players { get; set; } = new();
-    public string Language { get; set; } = "en";
     public bool Share { get; set; } = true;
     public bool AutoBlink { get; set; } = true;
     public bool LipSync { get; set; } = true;
@@ -48,15 +47,15 @@ public sealed class Selections
         Camera ??= new CameraSettings();
         static bool Choice(string value) => value == "" || ModelChecks.IsModelId(value);
         if (!Choice(Rat) || !Choice(Cockroach) || !Choice(Mine) || !Choice(Pet) || !Choice(Default) ||
-            Language is not ("en" or "zh") || Players == null ||
+            Players == null ||
             Players.Any(p => p.Key == 0 || !Choice(p.Value)) || !Choice(DefaultPet) || PetOverrides == null ||
             PetOverrides.Any(p => p.Key == 0 || !Choice(p.Value)))
             throw new InvalidDataException("Invalid appearance preferences");
     }
 
-    public static Selections Load(string path, bool chinese)
+    public static Selections Load(string path)
     {
-        if (!File.Exists(path)) return new Selections { Language = chinese ? "zh" : "en" };
+        if (!File.Exists(path)) return new Selections();
         var data = JsonSerializer.Deserialize<Selections>(File.ReadAllText(path))
                    ?? throw new InvalidDataException("Empty preferences");
         data.Validate();

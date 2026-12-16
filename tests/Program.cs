@@ -78,11 +78,10 @@ try
     prefs.Rat = other;
     prefs.Cockroach = modelId;
     prefs.Save(settings);
-    prefs.Language = "zh";
     Require(prefs.AutoBlink && prefs.LipSync, "expressions enabled by default");
     prefs.AutoBlink = prefs.LipSync = false;
     prefs.Save(settings);
-    var loaded = Selections.Load(settings, false);
+    var loaded = Selections.Load(settings);
     Require(loaded.Rat == other && loaded.Cockroach == modelId, "independent creature preferences");
     foreach (var (node, parent, root, expected) in new[]
     {
@@ -143,7 +142,7 @@ try
     Require(VoiceSample.FromSpectrum(bins, 48000).Level == 0, "silent spectrum");
     bins[5] = .05f;
     Require(VoiceSample.FromSpectrum(bins, 48000) == new VoiceSample(1, Preset.Ou), "low band vowel");
-    Require(loaded.Mine == modelId && loaded.Players[3] == "" && loaded.Language == "zh", "preferences survive atomic replace");
+    Require(loaded.Mine == modelId && loaded.Players[3] == "", "preferences survive atomic replace");
     Require(HandPose.Held(false, false) == (false, false), "empty hands");
     Require(HandPose.Held(true, false) == (false, true), "right hand holds one item");
     Require(HandPose.Held(false, true) == (true, true), "two-handed hold");
@@ -185,7 +184,7 @@ try
     camera.Cycle();
     Require(camera.Mode == ViewMode.Rear, "rear view");
     loaded.Save(settings);
-    Require(camera.Mode == ViewMode.Rear && Selections.Load(settings, false).Camera.Mode == ViewMode.First,
+    Require(camera.Mode == ViewMode.Rear && Selections.Load(settings).Camera.Mode == ViewMode.First,
         "saving does not reset live view or remember it without opt-in");
     camera.Cycle();
     camera.Remember = true;
@@ -193,7 +192,7 @@ try
     camera.Shoulder = -.3f;
     camera.Height = .2f;
     loaded.Save(settings);
-    var saved = Selections.Load(settings, false).Camera;
+    var saved = Selections.Load(settings).Camera;
     Require(saved.Mode == ViewMode.Front && saved.Distance == 3.4f && saved.Shoulder == -.3f && saved.Height == .2f,
         "remember front view and position");
     camera.Cycle();
@@ -411,7 +410,7 @@ try
     bobChoice.DefaultPet = "";
     Require(PetSeen(null, 21) == "", "unknown pet without default");
     File.WriteAllText(settings, "{\"Mine\":\"foo/bar\"}");
-    Reject(() => Selections.Load(settings, false), "invalid model ID in preferences");
+    Reject(() => Selections.Load(settings), "invalid model ID in preferences");
     Require(File.ReadAllText(settings).Contains("foo/bar"), "invalid settings preserved");
 
     if (args.Length > 1) throw new ArgumentException("Pass one VRM file");

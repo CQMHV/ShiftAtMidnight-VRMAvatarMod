@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-using System.Globalization;
 using Il2CppInterop.Runtime;
 using ShiftAtMidnight.VRMAvatarMod.Models;
 using ShiftAtMidnight.VRMAvatarMod.Networking;
@@ -58,12 +57,11 @@ internal sealed class Session : IDisposable
 
     public Session()
     {
-        bool zh = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh";
-        try { Prefs = Selections.Load(Plugin.Preferences, zh); }
+        try { Prefs = Selections.Load(Plugin.Preferences); }
         catch (Exception e)
         {
             validConfig = false;
-            Prefs = new Selections { Language = zh ? "zh" : "en" };
+            Prefs = new Selections();
             Report("Preferences could not be loaded. Original file preserved.", e);
         }
         try { wardrobe = new UI.Wardrobe(this); }

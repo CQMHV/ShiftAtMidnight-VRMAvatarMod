@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using BepInEx;
+using ShiftAtMidnightLocalizationAPI.Api;
 using BepInEx.Unity.IL2CPP;
 using BepInEx.Logging;
 using System.Reflection;
@@ -8,12 +9,16 @@ using UnityEngine;
 namespace ShiftAtMidnight.VRMAvatarMod;
 
 [BepInPlugin(ModInfo.Id, ModInfo.Title, ModInfo.Version)]
+[BepInDependency(ShiftAtMidnightLocalizationAPI.PluginInfo.PLUGIN_GUID)]
 [BepInProcess("ShiftAtMidnight.exe")]
 public sealed class Plugin : BasePlugin
 {
     internal static ManualLogSource Logger { get; private set; }
     internal static string Models => ModInfo.ModelDirectory(Paths.GameRootPath);
     internal static string Preferences => Path.Combine(Paths.ConfigPath, ModInfo.PreferencesFile);
+    internal static ModLocalizer Text { get; private set; }
+    internal static int LanguageRevision { get; private set; }
+    private static void OnLanguageChanged(string language) => LanguageRevision++;
     private Driver driver;
 
     public override void Load()
@@ -23,6 +28,9 @@ public sealed class Plugin : BasePlugin
             () => UnityVersionField("unityVersion"),
             () => typeof(Paths).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
                 ?? typeof(Paths).Assembly.GetName().Version?.ToString()));
+        Text = LocalizationApi.For(ModInfo.Id);
+        Text.RegisterJson(Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location), "VRMAvatarMod.Localization.json"));
+        LocalizationApi.LanguageChanged += OnLanguageChanged;
         driver = AddComponent<Driver>();
         Log.LogInfo($"{ModInfo.Title} ready. F5 cycles views. F8 opens the wardrobe.");
     }
@@ -33,6 +41,7 @@ public sealed class Plugin : BasePlugin
 
     public override bool Unload()
     {
+        LocalizationApi.LanguageChanged -= OnLanguageChanged;
         if (driver) UnityEngine.Object.Destroy(driver);
         return true;
     }

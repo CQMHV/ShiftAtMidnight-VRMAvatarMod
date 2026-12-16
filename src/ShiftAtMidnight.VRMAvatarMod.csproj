@@ -4,6 +4,8 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
     <ItemGroup>
+        <Reference Include="$(BepRoot)/plugins/ShiftAtMidnightLocalizationAPI/ShiftAtMidnightLocalizationAPI.dll" Private="false" />
+        <None Update="VRMAvatarMod.Localization.json" CopyToOutputDirectory="PreserveNewest" />
         <Interop Include="PhotonVoice;PhotonVoice.API;PhotonVoice.Fusion;UnityEngine.AudioModule;Unity.TextMeshPro"/>
         <Reference Include="$(BepRoot)/core/BepInEx.Core.dll;$(BepRoot)/core/BepInEx.Unity.IL2CPP.dll;$(BepRoot)/core/BepInEx.Unity.Common.dll;$(BepRoot)/core/Il2CppInterop.Runtime.dll;$(BepRoot)/core/Il2CppInterop.Common.dll">
             <Private>false</Private>

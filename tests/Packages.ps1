@@ -32,8 +32,9 @@ function Test-ModZip([string]$Name, [hashtable]$Files) {
                         $manifest.version_number -notmatch '^\d+\.\d+\.\d+$' -or
                         $manifest.website_url -cne 'https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod' -or
                         !$manifest.description -or $manifest.description.Length -gt 250 -or
-                        $manifest.dependencies -isnot [array] -or $manifest.dependencies.Count -ne 1 -or
-                        $manifest.dependencies[0] -cne 'BepInEx-BepInExPack_IL2CPP-6.0.788') { throw 'Invalid manifest.' }
+                        $manifest.dependencies -isnot [array] -or $manifest.dependencies.Count -ne 2 -or
+                        $manifest.dependencies[0] -cne 'BepInEx-BepInExPack_IL2CPP-6.0.788' -or
+                        $manifest.dependencies[1] -cne 'Ice_Box_Studio_SAM-ShiftAtMidnightLocalizationAPI-1.0.0') { throw 'Invalid manifest.' }
                 } elseif ((Get-FileHash -InputStream $stream).Hash -ne (Get-FileHash -LiteralPath $Files[$key]).Hash) {
                     throw "Mismatched $key in $Name"
                 }
@@ -45,6 +46,7 @@ function Test-ModZip([string]$Name, [hashtable]$Files) {
 
 $plugin = 'BepInEx/plugins/ShiftAtMidnight-VRMAvatarMod'
 Test-ModZip "ShiftAtMidnight-VRMAvatarMod-$version-win-x64.zip" @{
+    "$plugin/VRMAvatarMod.Localization.json" = "$root/src/VRMAvatarMod.Localization.json"
     "$plugin/$dll" = $binary
     "$plugin/LICENSE" = "$root/LICENSE"
     'ShiftAtMidnight-VRMAvatarMod/Models/' = $null
@@ -61,6 +63,7 @@ if (!$version.Contains('-')) {
         'README.md' = "$root/thunderstore/README.md"
         'CHANGELOG.md' = "$root/CHANGELOG.md"
         "$plugin/LICENSE" = "$root/LICENSE"
+        "$plugin/VRMAvatarMod.Localization.json" = "$root/src/VRMAvatarMod.Localization.json"
         "$plugin/$dll" = $binary
         'ShiftAtMidnight-VRMAvatarMod/Models/' = $null
     }

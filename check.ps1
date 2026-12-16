@@ -1,11 +1,25 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #Requires -Version 7.0
 $ErrorActionPreference = 'Stop'
+$languages = 'ENGLISH','FRENCH','RUSSIAN','GERMAN','SPANISH','JAPANESE','SIMPLIFIED CHINESE','TRADITIONAL CHINESE','BR PORTUGESE'
+$catalog = Get-Content -Raw -Encoding utf8 "$PSScriptRoot/src/VRMAvatarMod.Localization.json" | ConvertFrom-Json -AsHashtable
+$source = Get-Content -Raw -Encoding utf8 "$PSScriptRoot/src/UI/Wardrobe.cs"
+$keys = @([regex]::Matches($source, 'L\("([^"]+)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+foreach ($language in $languages) {
+    $strings = $catalog[$language]
+    if (!$strings -or $strings.Count -ne $keys.Count) { throw "Wrong translation count for $language" }
+    foreach ($key in $keys) {
+        if ([string]::IsNullOrWhiteSpace($strings[$key])) { throw "Missing $language / $key" }
+        $expected = if ($key -eq 'folder') { '{0}' } else { '' }
+        if (([regex]::Matches($strings[$key], '\{[^}]+\}').Value -join '') -cne $expected) { throw "Invalid placeholder in $language / $key" }
+    }
+}
+Write-Output "Validated $($keys.Count) keys in $($languages.Count) languages."
 Push-Location $PSScriptRoot
 try {
     $files = git ls-files
     if ($LASTEXITCODE -or !$files) { throw 'Cannot enumerate tracked files.' }
-    $allowed = '^(LICENSE|\.editorconfig|\.gitattributes|\.gitignore|Directory\.Build\.props|(?:src|tests)/packages\.lock\.json|.+\.(?:cs|csproj|md|txt|ps1|yml))$'
+    $allowed = '^(LICENSE|\.editorconfig|\.gitattributes|\.gitignore|Directory\.Build\.props|src/VRMAvatarMod\.Localization\.json|(?:src|tests)/packages\.lock\.json|.+\.(?:cs|csproj|md|txt|ps1|yml))$'
     $private = '(?i)(?:[a-z]:[\\/]+Users[\\/]|/(?:home|Users)/[^/\s]+/|gh[pousr]_[a-z0-9]{30,}|github_pat_[a-z0-9_]{40,}|-----BEGIN (?:OPENSSH |RSA |EC )?PRIVATE KEY-----)'
     foreach ($file in $files) {
         if ($file -ceq 'thunderstore/icon.png') {
