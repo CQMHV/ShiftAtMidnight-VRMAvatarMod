@@ -1,6 +1,6 @@
 # ShiftAtMidnight-VRMAvatarMod
 
-[简体中文](README.zh-CN.md) · [Model format](docs/Models.md) · [Player guide](docs/Play.txt) · [Changelog](CHANGELOG.md)
+[Simplified Chinese](README.zh-CN.md) · [Model format](docs/Models.md) · [Player guide](docs/Play.txt) · [Changelog](CHANGELOG.md)
 
 A client-side avatar mod for **Shift At Midnight** on Windows x64. Choose a local VRM 1.0 model with **F8**. Teammates with the mod see their local copy of the same model ID. Each player controls their own fallback choices.
 
@@ -12,7 +12,9 @@ Use one Windows x64 package across game versions. Unlisted versions can load but
 
 ## Play
 
-1. Choose one installation method. With a mod manager, install the Thunderstore package and launch the modded game once. For manual installation, close the game and make sure BepInEx 6 IL2CPP is installed. From either the GitHub Windows ZIP or the Thunderstore ZIP, copy only `BepInEx` and `ShiftAtMidnight-VRMAvatarMod` into the directory containing `ShiftAtMidnight.exe`. Merge matching folders.
+The wardrobe follows the game language in all nine supported languages. Keep `VRMAvatarMod.Localization.json` next to the plugin DLL.
+
+1. Choose one installation method. With a mod manager, install the Thunderstore package and launch the modded game once. For manual installation, close the game and install BepInEx 6 IL2CPP and [ShiftAtMidnightLocalizationAPI 1.0.0](https://thunderstore.io/c/shift-at-midnight/p/Ice_Box_Studio_SAM/ShiftAtMidnightLocalizationAPI/). From either the GitHub Windows ZIP or the Thunderstore ZIP, copy only `BepInEx` and `ShiftAtMidnight-VRMAvatarMod` into the directory containing `ShiftAtMidnight.exe`. Merge matching folders.
 2. In that game directory, put a trusted, self-contained `.vrm` file in `ShiftAtMidnight-VRMAvatarMod/Models/`. All profiles for this installation share the folder. No avatar is included.
 3. Open **F8 → Me → Player model**, choose a model and click **Wear this model**. Select **Refresh** after changing files.
 
@@ -42,7 +44,7 @@ Preferences, including per-player choices keyed by Steam ID, are stored in the c
 
 ## Develop
 
-Use PowerShell 7 and the .NET 9 SDK with .NET 6 targeting packs. The game build references your BepInEx `core` and generated `interop` assemblies locally. The tested target is Unity 6000.0.69f1 with BepInEx 6.0.0-be.788. Game updates may change the required bindings.
+Use PowerShell 7 and the .NET 9 SDK with .NET 6 targeting packs. The game build references your BepInEx `core` and generated `interop` assemblies and `plugins/ShiftAtMidnightLocalizationAPI/ShiftAtMidnightLocalizationAPI.dll` locally. The tested target is Unity 6000.0.69f1 with BepInEx 6.0.0-be.788. Game updates may change the required bindings.
 
 ```powershell
 # Standalone tests with a generated fixture. No game or avatar required.
@@ -71,7 +73,7 @@ Only when ready to upload, run `./build.ps1 -Draft` with GitHub CLI authenticate
 | `src/Models/`, `src/Vrm/` | Local catalog, ID policy, preferences, VRM parsing and validation |
 | `src/Rendering/` | Unity resources, skinning, retargeting and original character visibility |
 | `src/Networking/` | Steam lobby data and player-slot matching |
-| `src/UI/` | English and Simplified Chinese wardrobe |
+| `src/UI/` | Wardrobe and camera controls in all nine game languages |
 | `tests/` | Standalone .NET tests including two simulated clients and a synthetic GLB |
 
 ## License

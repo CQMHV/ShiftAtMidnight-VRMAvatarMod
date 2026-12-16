@@ -2,7 +2,7 @@ ShiftAtMidnight-VRMAvatarMod  |  Windows x64
 简体中文  /  English below
 
 安装前
-需要已经能工作的 BepInEx 6 IL2CPP。本包不含加载器或模型。
+需要已经能工作的 BepInEx 6 IL2CPP 和 ShiftAtMidnightLocalizationAPI 1.0.0。菜单跟随游戏语言。本包不含加载器或模型。
 请准备一个来源可信、贴图内嵌的 VRM 1.0 文件。无需安装 Unity。
 
 1. 退出游戏，解压本包，打开 ShiftAtMidnight.exe 所在的文件夹。
@@ -10,6 +10,7 @@ ShiftAtMidnight-VRMAvatarMod  |  Windows x64
 3. 将压缩包内的 BepInEx 和 ShiftAtMidnight-VRMAvatarMod 两个文件夹复制到游戏目录，与同名文件夹合并。
    请确认下面这个文件存在。
    BepInEx\plugins\ShiftAtMidnight-VRMAvatarMod\ShiftAtMidnight.VRMAvatarMod.dll
+   BepInEx\plugins\ShiftAtMidnight-VRMAvatarMod\VRMAvatarMod.Localization.json
 4. 在 ShiftAtMidnight.exe 所在目录打开 ShiftAtMidnight-VRMAvatarMod\Models，放入自己的 .vrm 文件。
 5. 启动游戏，按 F8，点“我”→“玩家模型”，选中模型后点“使用这个模型”。
    游戏运行时新加的文件，点“重新扫描”即可加载。再按 F8 关闭菜单。
@@ -33,7 +34,7 @@ F8 没反应时先检查目录是否多套了一层，再查看 BepInEx\LogOutpu
 如需源码，请在 GitHub 对应版本的发布页下载 Source code。模型需自行准备。
 
 English
-1. Close the game. Use a working BepInEx 6 IL2CPP installation for Windows x64.
+1. Close the game. Use a working BepInEx 6 IL2CPP installation for Windows x64 and install ShiftAtMidnightLocalizationAPI 1.0.0. The menu follows the game language.
 2. Use one installation method. Skip manual installation if you use a mod manager for VRMAvatarMod.
 3. Copy both BepInEx and ShiftAtMidnight-VRMAvatarMod into the directory containing ShiftAtMidnight.exe.
 4. Put a trusted, self-contained VRM 1.0 file in ShiftAtMidnight-VRMAvatarMod\Models under that game directory.

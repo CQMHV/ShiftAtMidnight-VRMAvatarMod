@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The wardrobe follows all nine game languages. Change the language in the game settings. The separate language button has been removed.
+- Manual installs now require ShiftAtMidnightLocalizationAPI 1.0.0. Keep `VRMAvatarMod.Localization.json` beside the plugin DLL.
+
 ## [1.2.0] - 2026-12-17
 
 ### Added

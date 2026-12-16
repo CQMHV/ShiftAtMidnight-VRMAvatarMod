@@ -4,10 +4,10 @@ Bring your own **VRM 1.0** character to a shift. View your avatar from the front
 
 ## Install on Windows x64
 
-Choose one method. No avatar is included.
+The menu follows the game language. Keep `VRMAvatarMod.Localization.json` beside the plugin DLL. No avatar is included.
 
 - **Mod manager** — Install **VRMAvatarMod** in your Shift At Midnight profile and launch the modded game once to create the model folder.
-- **Manual download** — Close the game and install [BepInEx 6 IL2CPP](https://thunderstore.io/c/shift-at-midnight/p/BepInEx/BepInExPack_IL2CPP/) if needed. Open this mod's ZIP and copy only the `BepInEx` and `ShiftAtMidnight-VRMAvatarMod` folders into the folder containing `ShiftAtMidnight.exe`. Merge matching folders. No mod manager is required.
+- **Manual download** — Close the game and install [BepInEx 6 IL2CPP](https://thunderstore.io/c/shift-at-midnight/p/BepInEx/BepInExPack_IL2CPP/) and [ShiftAtMidnightLocalizationAPI 1.0.0](https://thunderstore.io/c/shift-at-midnight/p/Ice_Box_Studio_SAM/ShiftAtMidnightLocalizationAPI/). Open this mod's ZIP and copy only the `BepInEx` and `ShiftAtMidnight-VRMAvatarMod` folders into the folder containing `ShiftAtMidnight.exe`. Merge matching folders. No mod manager is required.
 
 ## Start playing
 
@@ -31,6 +31,6 @@ In **F8 → Rats & cockroaches**, guests follow the host's shared model IDs by d
 
 Steam lobby sharing is enabled by default. The mod shares identifiers, never model files. Players who want to see the same avatar need the mod and a matching local model. You can turn sharing off in **F8**, choose a default fallback or override it for a particular teammate.
 
-[Custom model IDs and supported features](https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/blob/main/docs/Models.md) · [中文说明](https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/blob/main/README.zh-CN.md) · [Report an issue](https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/issues)
+[Custom model IDs and supported features](https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/blob/main/docs/Models.md) · [Simplified Chinese guide](https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/blob/main/README.zh-CN.md) · [Report an issue](https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/issues)
 
 The mod is licensed under AGPL-3.0-only. Models retain their own licenses.
