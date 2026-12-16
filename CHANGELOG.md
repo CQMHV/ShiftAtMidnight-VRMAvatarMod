@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-16
+
 ### Changed
 
 - The Thunderstore ZIP now includes the same two installation folders as the GitHub Windows ZIP for manual installation.
@@ -50,7 +52,8 @@ This release has not been tested in game. See the [installation guide](https://g
 - Share model IDs through the Steam lobby. Teammates with the mod use their own local copies of matching avatars. Sharing is enabled by default and can be turned off. Model files stay on your device.
 - Set a global fallback avatar and override it for individual teammates whose models are missing locally. Preferences are saved on your device.
 
-[Unreleased]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.0.0...main
+[Unreleased]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.0.1...main
+[1.0.1]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v0.2.0...v1.0.0
 [0.2.0]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/releases/tag/v0.1.0
