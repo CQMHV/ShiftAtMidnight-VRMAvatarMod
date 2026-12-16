@@ -23,11 +23,13 @@ internal sealed class FacePlayer(PlayerManager player)
         mouth |= shapes.Any(s => s.Key >= Preset.Aa);
     }
 
-    public void Animate(Selections settings)
+    public void Animate(Selections settings) => Animate(settings, Time.deltaTime);
+
+    public void Animate(Selections settings, float dt)
     {
         if (targets.Count == 0) return;
         var sample = player && settings.LipSync && mouth ? voice.Read(player) : default;
-        motion.Step(Time.deltaTime, settings.AutoBlink, sample);
+        motion.Step(dt, settings.AutoBlink, sample);
         try
         {
             foreach (var (skin, shapes, last) in targets)

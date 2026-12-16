@@ -72,12 +72,46 @@ try
     prefs.Pet = other;
     prefs.DefaultPet = modelId;
     prefs.PetOverrides[2] = modelId;
+    Require(prefs.Rat == "" && prefs.Cockroach == "", "creatures default to original");
+    prefs.Rat = "invalid id";
+    Reject(() => prefs.Save(settings), "invalid rat model ID");
+    prefs.Rat = other;
+    prefs.Cockroach = modelId;
     prefs.Save(settings);
     prefs.Language = "zh";
     Require(prefs.AutoBlink && prefs.LipSync, "expressions enabled by default");
     prefs.AutoBlink = prefs.LipSync = false;
     prefs.Save(settings);
     var loaded = Selections.Load(settings, false);
+    Require(loaded.Rat == other && loaded.Cockroach == modelId, "independent creature preferences");
+    foreach (var (node, parent, root, expected) in new[]
+    {
+        ("Rat_prefab", "GFXHolder", "Rat", CreatureForm.GroundRat),
+        ("Rat_prefab", "GFXHolder", "Rat(Clone)", CreatureForm.GroundRat),
+        ("Rat_prefab", "GFXHolder", "ThrownRat(Clone)", CreatureForm.Thrown),
+        ("Rat_prefab", "Rat", "SwayObjectHolders", CreatureForm.FirstPerson),
+        ("Rat", "RatParent", "OBJECTS", CreatureForm.ThirdPerson),
+        ("giant_cockroach", "GFXHolder", "Cockroach(Clone)", CreatureForm.Cockroach)
+    })
+    {
+        Require(Creature.Identify(node, parent, root) == expected, "creature hierarchy " + root);
+        Require(CreatureChoices.Local(loaded, _ => true).For(expected) == (expected == CreatureForm.Cockroach ? modelId : other),
+            "correct local model for " + expected);
+    }
+    Require(Creature.Identify("Rat_prefab", "GFXHolder", "Cockroach") == null &&
+        Creature.Identify("Rat", "RatParent", "Display") == null, "ignore unrelated meshes");
+    Require(Creature.Interval(1) == 0 && Creature.Interval(36) == .05f && Creature.Interval(144) == .1f,
+        "distant creature animation rates");
+    var bent = CreaturePose.Solve(-Vector3.UnitY, Vector3.UnitZ, Vector3.UnitX, 1, 1);
+    Require(bent.Joint.Z > 0 && bent.End == -Vector3.UnitY, "source bend and paw target");
+    var mirrored = CreaturePose.Solve(-Vector3.UnitY, -Vector3.UnitZ, Vector3.UnitX, 1, 1);
+    Require(mirrored.Joint.Z == -bent.Joint.Z, "mirrored limb bends");
+    var folded = CreaturePose.Solve(Vector3.Zero, Vector3.Zero, Vector3.UnitY, .4f, .2f);
+    Require(Math.Abs(folded.End.Length() - .2f) < .0001f, "folded leg respects minimum reach");
+    Reject(() => CreaturePose.Solve(Vector3.UnitY, Vector3.UnitX, Vector3.UnitZ, 0, 1), "degenerate limb");
+    Require(MathF.Abs(CreaturePose.HeldScale(.1f, .1f, .1f, .4f) - .75f) < .0001f,
+        "held scale aligns the two torso spans");
+    Reject(() => CreaturePose.HeldScale(.1f, .1f, .1f, 0), "invalid avatar torso");
     Require(loaded.Pet == other && loaded.Mine == modelId, "pet appearance is independent");
     Require(loaded.DefaultPet == modelId && loaded.PetOverrides[2] == modelId && loaded.Players[2] == other,
         "pet and player fallback settings persist separately");
@@ -230,7 +264,7 @@ try
     // Two independent clients see the same lobby values but keep separate local libraries and choices.
     var alice = new FakeRoom();
     alice.Values[2] = "";
-    var bob = new FakeRoom { Self = 2, Values = alice.Values, Pets = alice.Pets };
+    var bob = new FakeRoom { Self = 2, Values = alice.Values, Pets = alice.Pets, Creatures = alice.Creatures };
     var a = new Sync();
     var b = new Sync();
     var aliceChoice = new Selections { Mine = "studio.day", Default = "studio.day" };
@@ -245,7 +279,55 @@ try
         b.Tick(bob, bobChoice, bFiles.Contains, now);
         a.Tick(alice, aliceChoice, aFiles.Contains, now);
     }
+    aliceChoice.Rat = "studio.night";
+    bobChoice.Cockroach = "local.guest";
     Exchange(0);
+    Require(!a.Guest && b.FollowingHost && !b.IgnoreHost && alice.Creatures.Count == 1 &&
+        alice.Creatures[1] == "studio.night:-", "only owner shares creatures");
+    Require(b.Creatures(bobChoice, bFiles.Contains) == new CreatureChoices("studio.night", ""),
+        "host original overrides guest roach choice");
+    b.ToggleIgnoreHost();
+    Require(b.Creatures(bobChoice, bFiles.Contains) == new CreatureChoices("", "local.guest"),
+        "ignore host uses local choices for both species");
+    aliceChoice.Cockroach = "studio.night";
+    Exchange(0);
+    Require(b.IgnoreHost && b.HostCreatures.Cockroach == "studio.night", "stay opted out during host changes");
+    b.ToggleIgnoreHost();
+    Require(b.FollowingHost && b.Creatures(bobChoice, bFiles.Contains).Cockroach == "studio.night",
+        "re-enable uses latest owner choice");
+    b.ToggleIgnoreHost();
+    b.Tick(null, bobChoice, bFiles.Contains, 0);
+    Exchange(0);
+    Require(b.FollowingHost && !b.IgnoreHost, "leaving and rejoining same lobby resets ignore");
+    b.ToggleIgnoreHost();
+    bob.Lobby++;
+    Exchange(0);
+    Require(b.FollowingHost, "switching lobbies resets ignore");
+    bob.Lobby = alice.Lobby;
+    bob.Owner = 2;
+    Exchange(0);
+    Require(!b.Guest && bob.Creatures[2] == "-:local.guest", "new owner advertises own choices");
+    bob.Owner = 1;
+    Exchange(0);
+    Require(b.FollowingHost && bob.Creatures[2] == "-" && b.HostCreatures.Rat == "studio.night",
+        "former owner withdraws and follows current owner");
+    Require(CreatureChoices.Decode("bad:not:valid") == default &&
+        CreatureChoices.Decode("../../bad:studio.day") == new CreatureChoices(null, "studio.day"),
+        "untrusted creature IDs are validated");
+    aliceChoice.Cockroach = "studio.day";
+    Exchange(0);
+    Require(b.Creatures(bobChoice, bFiles.Contains) == new CreatureChoices("studio.night", "local.guest"),
+        "missing host roach uses personal selection without changing rat");
+    Require(b.Creatures(bobChoice, _ => false) == CreatureChoices.Original,
+        "both models unavailable uses originals");
+    aliceChoice.Cockroach = "unavailable.host";
+    Exchange(0);
+    Require(b.HostCreatures.Cockroach == null && b.Creatures(bobChoice, bFiles.Contains).Cockroach == "local.guest",
+        "missing file on host does not request an explicit original");
+    aliceChoice.Cockroach = "studio.night";
+    Exchange(0);
+    Require(b.Creatures(bobChoice, bFiles.Contains).Cockroach == "studio.night" &&
+        bobChoice.Cockroach == "local.guest", "available host model resumes without overwriting preferences");
     Require(AliceSees() == "studio.night" && BobSees() == "local.guest", "distinct libraries and personal fallback");
     Require(alice.Values[1] == "0:studio.day" && alice.Values[2] == "1:studio.night", "no fallback values on wire");
     bFiles.Add("studio.day");
@@ -258,6 +340,9 @@ try
     Require(alice.Writes.Count == 1 && bob.Writes.Count == 1, "local changes do not publish");
     aliceChoice.Share = false;
     Exchange(3);
+    Require(alice.Creatures[1] == "-" && b.HostCreatures == default &&
+        b.Creatures(bobChoice, bFiles.Contains) == new CreatureChoices("", "local.guest"),
+        "host stops sharing creatures and guest personal choices apply");
     Require(BobSees() == "" && AliceSees() == "studio.night", "sharing off preserves incoming models");
     aliceChoice.Share = true;
     aliceChoice.Mine = "studio.night";
@@ -370,6 +455,29 @@ try
                 Matrix4x4.CreateTranslation(p[0], p[1], p[2]);
             if (node.Parent >= 0) world[i] *= world[node.Parent];
             if (node.BoneSlot != BoneSlot.None) positions.Add(node.BoneSlot, world[i].Translation);
+        }
+        var shoulders = (positions[BoneSlot.LeftArm] + positions[BoneSlot.RightArm]) * .5f;
+        float torso = Vector3.Distance(shoulders, positions[BoneSlot.Hips]);
+        float heldScale = CreaturePose.HeldScale(.105f, .102f, .088f, torso);
+        Require(Math.Abs(heldScale * torso - .295f) < .0001f, "VRM held torso matches source");
+        Console.WriteLine($"First-person torso {heldScale * torso:F3} m, scale vs previous cap {heldScale * positions[BoneSlot.Head].Y / (.42f * .85f):F2}x");
+        foreach (var (upper, joint, end) in new[]
+        {
+            (BoneSlot.LeftArm, BoneSlot.LeftForeArm, BoneSlot.LeftHand),
+            (BoneSlot.RightArm, BoneSlot.RightForeArm, BoneSlot.RightHand),
+            (BoneSlot.LeftUpLeg, BoneSlot.LeftLeg, BoneSlot.LeftFoot),
+            (BoneSlot.RightUpLeg, BoneSlot.RightLeg, BoneSlot.RightFoot)
+        })
+        {
+            float upperLength = Vector3.Distance(positions[upper], positions[joint]);
+            float lowerLength = Vector3.Distance(positions[joint], positions[end]);
+            foreach (var goal in new[] { Vector3.Zero, new Vector3(.15f, -.28f, .09f), Vector3.UnitZ * 2 })
+            {
+                var solved = CreaturePose.Solve(goal, Vector3.UnitZ, Vector3.UnitX, upperLength, lowerLength);
+                Require(Math.Abs(solved.Joint.Length() - upperLength) < .0001f &&
+                    Math.Abs(Vector3.Distance(solved.Joint, solved.End) - lowerLength) < .0001f,
+                    "retargeting preserves VRM segment lengths " + upper);
+            }
         }
         if (model.Springs is { } rig)
         {
@@ -592,15 +700,23 @@ internal sealed class FakeRoom : IRoom
 {
     public ulong Lobby { get; set; } = 1;
     public ulong Self { get; init; } = 1;
+    public ulong Owner { get; set; } = 1;
     public int LocalSlot => (int)Self - 1;
     public Dictionary<ulong, string> Values { get; init; } = new() { { 1, "" } };
     public readonly List<string> Writes = new();
     public IReadOnlyList<ulong> Members => Values.Keys.ToArray();
     public Dictionary<ulong, string> Pets { get; init; } = new();
-    public string Read(ulong member, string key) => key == ModInfo.PetKey ? Pets.GetValueOrDefault(member) : Values[member];
+    public Dictionary<ulong, string> Creatures { get; init; } = new();
+    public string Read(ulong member, string key) => key switch
+    {
+        ModInfo.CreatureKey => Creatures.GetValueOrDefault(member),
+        ModInfo.PetKey => Pets.GetValueOrDefault(member),
+        _ => Values[member]
+    };
     public void Write(string key, string value)
     {
-        if (key == ModInfo.PetKey) Pets[Self] = value;
+        if (key == ModInfo.CreatureKey) Creatures[Self] = value;
+        else if (key == ModInfo.PetKey) Pets[Self] = value;
         else { Writes.Add(value); Values[Self] = value; }
     }
 }

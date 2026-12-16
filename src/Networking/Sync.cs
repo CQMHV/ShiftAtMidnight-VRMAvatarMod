@@ -14,10 +14,40 @@ public static class Identity
     public static string Decode(string value) => ModelChecks.IsModelId(value) ? value : "";
 }
 
+internal readonly record struct CreatureChoices(string Rat, string Cockroach)
+{
+    public static readonly CreatureChoices Original = new("", "");
+    public static CreatureChoices Local(Selections prefs, Func<string, bool> available)
+    {
+        string Valid(string id) => ModelChecks.IsModelId(id) && available(id) ? id : "";
+        return new(Valid(prefs.Rat), Valid(prefs.Cockroach));
+    }
+
+    // A missing announcement (null) allows a personal choice. An explicit original ("") wins.
+    public static string Encode(Selections prefs, Func<string, bool> available)
+    {
+        string Field(string id) => id == "" ? Identity.Original :
+            ModelChecks.IsModelId(id) && available(id) ? id : "";
+        return Field(prefs.Rat) + ":" + Field(prefs.Cockroach);
+    }
+
+    public static CreatureChoices Decode(string data)
+    {
+        if (string.IsNullOrEmpty(data) || data.Length > 193) return default;
+        int split = data.IndexOf(':');
+        if (split < 0 || split != data.LastIndexOf(':')) return default;
+        static string Field(string id) => id == Identity.Original ? "" : ModelChecks.IsModelId(id) ? id : null;
+        return new(Field(data[..split]), Field(data[(split + 1)..]));
+    }
+
+    public string For(CreatureForm form) => form == CreatureForm.Cockroach ? Cockroach : Rat;
+}
+
 public interface IRoom
 {
     ulong Lobby { get; }
     ulong Self { get; }
+    ulong Owner { get; }
     int LocalSlot { get; }
     IReadOnlyList<ulong> Members { get; }
     string Read(ulong member, string key);
@@ -26,6 +56,19 @@ public interface IRoom
 
 public sealed class Sync
 {
+    public bool Guest { get; private set; }
+    public bool IgnoreHost { get; private set; }
+    public bool FollowingHost => Guest && !IgnoreHost;
+    public void ToggleIgnoreHost() => IgnoreHost = Guest && !IgnoreHost;
+    internal CreatureChoices HostCreatures { get; private set; }
+    internal CreatureChoices Creatures(Selections prefs, Func<string, bool> available)
+    {
+        var personal = CreatureChoices.Local(prefs, available);
+        if (!FollowingHost) return personal;
+        string Resolve(string host, string mine) => host == "" || (host != null && available(host)) ? host : mine;
+        return new(Resolve(HostCreatures.Rat, personal.Rat), Resolve(HostCreatures.Cockroach, personal.Cockroach));
+    }
+
     private readonly Dictionary<uint, ulong> petOwners = new();
     private uint localPet;
     private int localSlot = -1;
@@ -94,6 +137,8 @@ public sealed class Sync
     public void Leave()
     {
         lobby = local = 0;
+        Guest = IgnoreHost = false;
+        HostCreatures = default;
         published.Clear();
         petIds.Clear();
         petOwners.Clear();
@@ -156,6 +201,14 @@ public sealed class Sync
                 !petOwners.TryAdd(claim.Pet, owner)) petOwners[claim.Pet] = 0;
         }
         remote = snapshot;
+        var host = room.Owner;
+        Guest = host != local;
+        if (!Guest) IgnoreHost = false;
+        HostCreatures = Guest && host != 0 && room.Members.Contains(host)
+            ? CreatureChoices.Decode(room.Read(host, ModInfo.CreatureKey))
+            : default;
+        Publish(room, ModInfo.CreatureKey, !Guest && prefs.Share
+            ? CreatureChoices.Encode(prefs, available) : Identity.Original, now);
 
         var wanted = prefs.Share && ownSlot >= 0
             ? ownSlot.ToString(CultureInfo.InvariantCulture) + ":" + Identity.Encode(prefs, available)

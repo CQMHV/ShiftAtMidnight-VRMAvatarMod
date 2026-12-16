@@ -9,6 +9,8 @@ public sealed class Selections
 {
     public string Mine { get; set; } = "";
     public string Pet { get; set; } = "";
+    public string Rat { get; set; } = "";
+    public string Cockroach { get; set; } = "";
     public string DefaultPet { get; set; } = "";
     public Dictionary<ulong, string> PetOverrides { get; set; } = new();
     public string Default { get; set; } = "";
@@ -45,7 +47,8 @@ public sealed class Selections
     {
         Camera ??= new CameraSettings();
         static bool Choice(string value) => value == "" || ModelChecks.IsModelId(value);
-        if (!Choice(Mine) || !Choice(Pet) || !Choice(Default) || Language is not ("en" or "zh") || Players == null ||
+        if (!Choice(Rat) || !Choice(Cockroach) || !Choice(Mine) || !Choice(Pet) || !Choice(Default) ||
+            Language is not ("en" or "zh") || Players == null ||
             Players.Any(p => p.Key == 0 || !Choice(p.Value)) || !Choice(DefaultPet) || PetOverrides == null ||
             PetOverrides.Any(p => p.Key == 0 || !Choice(p.Value)))
             throw new InvalidDataException("Invalid appearance preferences");

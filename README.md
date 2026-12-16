@@ -20,6 +20,10 @@ Open **F8 → Me → Pet model** to choose your pet's VRM. Select a teammate or 
 
 Pets use the game's assigned player when available. Otherwise the mod checks for a unique match with your saved pet name locally. Unresolved pets use the pet default, then the original.
 
+Open **F8 → Rats & cockroaches** to choose a VRM for each species. Carried and thrown rats use the same selection. Lightweight models are recommended for large groups.
+
+Guests follow the Steam lobby host by default. Turn on **Ignore host** to use your personal choices for both species. The switch resets when you leave, even if you rejoin the same lobby. Following the host preserves your personal choices. Each species uses your selection if the host does not share a model or you lack the file, then the game original if your selection is unavailable. An explicit original from the host takes priority.
+
 Close the menu during a shift and press **F5** to cycle through rear, front and first-person views. Scroll to zoom or hold **Alt** and move the mouse to orbit. Open **F8 → Camera & face** to adjust the camera position and enable **Remember view** across sessions.
 
 Auto blink and lip sync are on by default. Toggle each in **F8 → Camera & face**. Your avatar opens its mouth with transmitted voice level. Teammates use approximate vowel shapes from incoming game voice. The mod does not open a microphone, save audio or send extra voice data. Live voice animation is pending playtesting.
@@ -28,7 +32,7 @@ The default ID is derived from the file contents. For a custom ID, put one model
 
 ### Multiplayer and privacy
 
-ID sharing is on by default. The mod writes the player slot, pet network number and corresponding model IDs or clear markers to Steam lobby member data. It never uploads model files or pet names. Turn off **Share ID** to stop advertising both choices. A client that cannot match a slot may still display its own default fallback.
+ID sharing is on by default. The mod writes the player slot, pet network number and corresponding model IDs or clear markers to Steam lobby member data. The host also shares rat and cockroach model IDs. It never uploads model files or pet names. Turn off **Share ID** to stop advertising your choices. A client that cannot match a slot may still display its own default fallback.
 
 - A matching local model takes priority. An explicit original character choice displays the game character.
 - When the announced ID is missing, select a teammate to override the global fallback. Select the default option to inherit it again.

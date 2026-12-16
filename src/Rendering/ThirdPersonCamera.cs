@@ -215,6 +215,9 @@ internal sealed class ThirdPersonCamera : IDisposable
         }
     }
 
+    public bool Hides(Renderer part) => target && hands.Contains(part);
+    public bool Reveals(Renderer part) => target && body.Contains(part);
+
     private void CollectMeshes(PlayerManager player, Camera camera)
     {
         var third = player.thirdPersonMan;
@@ -296,6 +299,7 @@ internal sealed class ThirdPersonCamera : IDisposable
                     continue;
                 }
                 layers |= 1 << part.gameObject.layer;
+                if (session.ReplacesCreature(part)) continue;
                 Change(part, true);
             }
             camera.cullingMask = layers;

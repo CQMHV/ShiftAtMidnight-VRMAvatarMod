@@ -8,7 +8,9 @@ namespace ShiftAtMidnight.VRMAvatarMod.UI;
 
 internal sealed class Wardrobe(Session session) : IDisposable
 {
-    private enum Target { Mine, Default, Peer }
+    private enum Target { Mine, Default, Peer, Creatures }
+    private bool editingRoach;
+    private (bool Following, string Choice) creaturePreview;
     private bool editingPet;
     private string GlobalChoice => editingPet ? Settings.DefaultPet : Settings.Default;
     private Dictionary<ulong, string> Overrides => editingPet ? Settings.PetOverrides : Settings.Players;
@@ -33,6 +35,9 @@ internal sealed class Wardrobe(Session session) : IDisposable
     private string ActiveChoice => target switch
     {
         Target.Mine => editingPet ? Settings.Pet : Settings.Mine,
+        Target.Creatures when session.Sync.FollowingHost =>
+            editingRoach ? session.DisplayedCreatures.Cockroach : session.DisplayedCreatures.Rat,
+        Target.Creatures => editingRoach ? Settings.Cockroach : Settings.Rat,
         Target.Default => GlobalChoice,
         _ => Overrides.TryGetValue(peer, out var id) ? id : null
     };
@@ -59,6 +64,8 @@ internal sealed class Wardrobe(Session session) : IDisposable
                 Cursor.visible = true;
             }
             if (target == Target.Peer && CurrentPeer == null) Focus(Target.Default);
+            if (target == Target.Creatures && creaturePreview != (session.Sync.FollowingHost, ActiveChoice))
+                Focus(Target.Creatures);
             if (visibleCatalog != session.Library)
             {
                 visibleCatalog = session.Library;
@@ -68,6 +75,9 @@ internal sealed class Wardrobe(Session session) : IDisposable
             layout.Add(session.Library);
             layout.Add(session.Scanning);
             layout.Add(session.Sync.Connected);
+            layout.Add(session.Sync.Guest);
+            layout.Add(session.Sync.IgnoreHost);
+            layout.Add(session.Sync.HostCreatures);
             layout.Add(session.LobbyDisabled);
             layout.Add(session.PlayersDisabled);
             layout.Add(session.Unresolved);
@@ -134,6 +144,7 @@ internal sealed class Wardrobe(Session session) : IDisposable
         target = next;
         peer = id;
         selected = ActiveChoice;
+        if (target == Target.Creatures) creaturePreview = (session.Sync.FollowingHost, selected);
         var choices = Options();
         page = Math.Max(0, choices.IndexOf(selected)) / PageSize;
         dirty = true;
@@ -159,6 +170,12 @@ internal sealed class Wardrobe(Session session) : IDisposable
         {
             if (editingPet) Settings.DefaultPet = selected;
             else Settings.Default = selected;
+        }
+        else if (target == Target.Creatures)
+        {
+            if (session.Sync.FollowingHost) return;
+            if (editingRoach) Settings.Cockroach = selected;
+            else Settings.Rat = selected;
         }
         else if (selected == null) Overrides.Remove(peer);
         else Overrides[peer] = selected;
@@ -214,6 +231,15 @@ internal sealed class Wardrobe(Session session) : IDisposable
         if (editingPet && target != Target.Mine)
             footer = L("Missing pet models use the owner's override, then the pet default, then the original.",
                 "缺少宠物模型时，依次使用该玩家的宠物回退、全局宠物回退和游戏原版。");
+        if (target == Target.Creatures)
+            footer = session.Sync.Guest
+                ? L("Ignore host applies to both species in this lobby only. Leave to reset it.",
+                    "屏蔽房主后，老鼠和蟑螂都使用自己的设置。退出房间后自动关闭屏蔽。")
+                : session.Sync.Connected && Settings.Share
+                    ? L("As host, you share rat and cockroach model IDs with the lobby.",
+                        "你是房主，老鼠和蟑螂的模型 ID 会同步给队友。")
+                    : L("Local appearance only. Choose lightweight models for large groups.",
+                        "当前仅自己可见。数量较多时建议选择轻量模型。");
         bool error = session.LastError.Length > 0 || session.Library.Issues.Count > 0 ||
             session.LobbyDisabled || session.PlayersDisabled;
         if (session.PlayersDisabled)
@@ -227,7 +253,8 @@ internal sealed class Wardrobe(Session session) : IDisposable
             footer = L("Duplicate ID · Keep one file and refresh · ", "ID 冲突，请只保留一份文件后重新扫描 · ") + session.Library.Conflicts[0];
         else if (session.Library.Issues.Count > 0) footer = session.Library.Issues[0];
         // A long ID can be truncated in a list row. Keep the entire key readable here.
-        string inspected = target == Target.Peer ? Announcement : selected;
+        string inspected = target == Target.Peer ? Announcement :
+            target == Target.Creatures && session.Sync.FollowingHost ? ActiveChoice : selected;
         bool fullId = !error && inspected is { Length: > 0 };
         b.Label(footer, 25, fullId ? 598 : 605, 875, fullId ? 24 : 34, 15, error ? Red : Muted);
         if (fullId)
@@ -286,6 +313,8 @@ internal sealed class Wardrobe(Session session) : IDisposable
         Row(110, L("Me", "我"), Name(editingPet ? Settings.Pet : Settings.Mine), Target.Mine);
         b.Button(L("Camera & face", "视角与表情"), 18, 552, 226, 35, () => { cameraPanel = true; dirty = true; });
         Row(186, L("Default fallback", "全局回退"), Name(GlobalChoice), Target.Default);
+        b.Button(L("Rats & cockroaches", "老鼠与蟑螂"), 18, 260, 226, 38,
+            () => Focus(Target.Creatures), target == Target.Creatures);
         var players = session.Peers;
         int pages = Math.Max(1, (players.Count + 2) / 3);
         peerPage = Math.Min(peerPage, pages - 1);
@@ -315,12 +344,34 @@ internal sealed class Wardrobe(Session session) : IDisposable
         int pages = (list.Count + PageSize - 1) / PageSize;
         page = Math.Clamp(page, 0, pages - 1);
         if (!list.Contains(selected)) selected = "";
-        void Tab(bool pet) { editingPet = pet; Focus(target, peer); }
-        b.Button(L("Player model", "玩家模型"), 283, 94, 206, 38, () => Tab(false), !editingPet);
-        b.Button(L("Pet model", "宠物模型"), 498, 94, 206, 38, () => Tab(true), editingPet);
+        bool creatures = target == Target.Creatures;
+        bool second = creatures ? editingRoach : editingPet;
+        void Tab(bool right)
+        {
+            if (creatures) editingRoach = right;
+            else editingPet = right;
+            Focus(target, peer);
+        }
+        b.Button(creatures ? L("Rat", "老鼠") : L("Player model", "玩家模型"), 283, 94, 206, 38, () => Tab(false), !second);
+        b.Button(creatures ? L("Cockroach", "蟑螂") : L("Pet model", "宠物模型"), 498, 94, 206, 38, () => Tab(true), second);
         string subtitle = target == Target.Peer ? CurrentPeer.Label + "   /   " + Name(Announcement) :
             L("Current · ", "已选择 · ") + Name(ActiveChoice);
-        b.Label(subtitle, 286, 134, 416, 28, 15, Muted);
+        if (creatures && session.Sync.Guest)
+        {
+            if (session.Sync.FollowingHost)
+            {
+                var host = editingRoach ? session.Sync.HostCreatures.Cockroach : session.Sync.HostCreatures.Rat;
+                subtitle = (host == ActiveChoice ? L("Host · ", "房主 · ") : L("Fallback · ", "回退 · ")) + Name(ActiveChoice);
+            }
+            b.Label(subtitle, 286, 134, 220, 34, 15, Muted);
+            b.Button(session.Sync.IgnoreHost ? L("Ignore host  ON", "屏蔽房主设置  开") :
+                L("Ignore host  OFF", "屏蔽房主设置  关"), 510, 136, 194, 32, () =>
+                {
+                    session.Sync.ToggleIgnoreHost();
+                    Focus(Target.Creatures);
+                }, session.Sync.IgnoreHost);
+        }
+        else b.Label(subtitle, 286, 134, 416, 28, 15, Muted);
         for (int k = 0; k < PageSize && page * PageSize + k < list.Count; k++)
         {
             var key = list[page * PageSize + k];
@@ -365,7 +416,12 @@ internal sealed class Wardrobe(Session session) : IDisposable
         else b.Label(selected == null ? L("Follow your default if this teammate's model is missing.",
             "缺少这位队友的模型时，跟随你的全局回退设置。") :
             L("Use the original in-game character.", "显示游戏自带的角色外观。"), 754, 459, 325, 63, 16, Muted, TextAnchor.UpperLeft, false, true);
-        if (selected != null && session.Failed.Contains(selected))
+        if (target == Target.Creatures && session.Sync.FollowingHost)
+        {
+            b.Box(753, 532, 333, 47, Tile);
+            b.Label(L("Following host", "跟随房主设置"), 753, 532, 333, 47, 17, Mint, TextAnchor.MiddleCenter, true);
+        }
+        else if (selected != null && session.Failed.Contains(selected))
             b.Label(L("Load failed · refresh to retry", "加载失败，请重新扫描"), 755, 532, 328, 47, 16, Red, TextAnchor.MiddleCenter, true);
         else if (selected == ActiveChoice)
         {
@@ -376,6 +432,9 @@ internal sealed class Wardrobe(Session session) : IDisposable
             {
                 Target.Mine when editingPet => L("Use for pets", "设为宠物模型"),
                 Target.Mine => L("Wear this model", "使用这个模型"),
+                Target.Creatures when session.Sync.Connected && !session.Sync.Guest && Settings.Share =>
+                    L("Apply to lobby", "应用到房间"),
+                Target.Creatures => L("Apply locally", "应用到本机"),
                 _ => L("Set fallback", "设为回退选项")
             },
             753, 532, 333, 47, Commit, true);

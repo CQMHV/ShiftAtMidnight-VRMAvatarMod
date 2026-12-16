@@ -34,6 +34,10 @@ internal sealed class Session : IDisposable
     public readonly HashSet<string> Failed = new();
     private readonly Dictionary<int, AvatarView> views = new();
     private readonly Dictionary<int, PetView> pets = new();
+    private readonly Dictionary<int, CreatureView> creatures = new();
+    private double nextCreatures;
+    private CreatureChoices choices = CreatureChoices.Original;
+    internal CreatureChoices DisplayedCreatures => choices;
     private readonly FeatureGuard petGuard = new();
     private readonly List<(Pet Pet, int? Slot, uint Id)> livePets = new();
     private uint localPetId;
@@ -75,6 +79,7 @@ internal sealed class Session : IDisposable
 
     public void Changed()
     {
+        nextCreatures = 0;
         next = 0;
         if (!validConfig) return;
         try { Prefs.Save(Plugin.Preferences); }
@@ -120,6 +125,12 @@ internal sealed class Session : IDisposable
             petGuard.Run(DiscoverPets, PetFailed);
             lobby.Run(UpdateLobby, LobbyFailed);
             players.Run(Reconcile, PlayersFailed);
+        }
+        if (Now >= nextCreatures && (assets.ContainsKey(choices.Rat) || assets.ContainsKey(choices.Cockroach)))
+        {
+            nextCreatures = Now + .16;
+            try { DiscoverCreatures(); }
+            catch (Exception e) { Report("Creature discovery", e); }
         }
     }
 
@@ -210,6 +221,16 @@ internal sealed class Session : IDisposable
         Peers = peers.OrderBy(p => p.Id).ToList();
         foreach (var id in views.Keys.Where(k => !keep.Contains(k)).ToArray()) Remove(id);
         petGuard.Run(() => ReconcilePets(needed), PetFailed);
+        // Keep selected assets ready across pickup, throw and respawn transitions.
+        var current = Sync.Creatures(Prefs, Available);
+        if (choices != current) nextCreatures = 0;
+        choices = current;
+        // Only preload in a playable scene, never while waiting in the title menu.
+        if (live.Count > 0 || livePets.Count > 0)
+            foreach (var id in new[] { choices.Rat, choices.Cockroach })
+                if (Available(id) && needed.Add(id)) Acquire(id);
+        foreach (int key in creatures.Keys.Where(k => !needed.Contains(creatures[k].ModelId)).ToArray())
+            RemoveCreature(key);
         foreach (var modelId in assets.Keys.Where(k => !needed.Contains(k)).ToArray())
         {
             assets[modelId].Dispose();
@@ -302,6 +323,53 @@ internal sealed class Session : IDisposable
         foreach (int id in pets.Keys.ToArray()) RemovePet(id);
     }
 
+    internal bool ReplacesCreature(Renderer renderer) =>
+        creatures.TryGetValue(renderer.GetInstanceID(), out var view) && view.Shown;
+
+    private void DiscoverCreatures()
+    {
+        // VRM instances have no Animator. Avoid scanning their many skins.
+        var animators = Object.FindObjectsByType(Il2CppType.Of<Animator>(), FindObjectsSortMode.None);
+        int created = 0;
+        foreach (var item in animators)
+        {
+            try
+            {
+                if (!item) continue;
+                string name = item.name;
+                if (name is not ("Rat_prefab" or "Rat" or "giant_cockroach")) continue;
+                var node = item.Cast<Animator>().transform;
+                var parent = node.parent;
+                if (!parent || !parent.parent) continue;
+                var root = parent.parent;
+                if (Creature.Identify(name, parent.name, root.name) is not { } form) continue;
+                string wanted = choices.For(form);
+                if (!assets.TryGetValue(wanted, out var model)) continue;
+                var child = node.Find(form == CreatureForm.Cockroach ? "giant_cockroach" : "rat_exp15");
+                if (!child || !child.gameObject.activeInHierarchy) continue;
+                var skin = child.GetComponent<SkinnedMeshRenderer>();
+                if (!skin || !skin.sharedMesh || creatures.ContainsKey(skin.GetInstanceID())) continue;
+                var pivot = form is CreatureForm.FirstPerson or CreatureForm.ThirdPerson ? node : root;
+                creatures.Add(skin.GetInstanceID(), new CreatureView(skin, pivot, form, model, wanted));
+                Plugin.Logger.LogDebug($"Applied {wanted} to {form}");
+                // Spread large groups over several frames without delaying held or thrown rats for a full scan.
+                if (++created == 2)
+                {
+                    nextCreatures = 0;
+                    break;
+                }
+            }
+            catch (Exception e) { Report("Creature model", e); }
+        }
+    }
+
+    private void RemoveCreature(int id)
+    {
+        if (!creatures.Remove(id, out var creature)) return;
+        try { creature.Dispose(); }
+        catch (Exception e) { Report("Restore creature", e); }
+    }
+
     private ModelAssets Acquire(string modelId)
     {
         if (assets.TryGetValue(modelId, out var shared)) return shared;
@@ -372,6 +440,24 @@ internal sealed class Session : IDisposable
         }
         foreach (int id in stale) RemovePet(id);
         stale.Clear();
+        if (creatures.Count == 0) return;
+        var main = Camera.main;
+        var eye = main ? main.transform.position : Vector3.zero;
+        float dt = Time.deltaTime;
+        foreach (var pair in creatures)
+        {
+            try
+            {
+                if (!pair.Value.Animate(Prefs, choices, camera, eye, dt)) stale.Add(pair.Key);
+            }
+            catch (Exception e)
+            {
+                Report("Creature animation", e);
+                stale.Add(pair.Key);
+            }
+        }
+        foreach (int id in stale) RemoveCreature(id);
+        stale.Clear();
     }
 
     private void Remove(int id)
@@ -383,6 +469,7 @@ internal sealed class Session : IDisposable
 
     private void ClearViews()
     {
+        foreach (int id in creatures.Keys.ToArray()) RemoveCreature(id);
         ClearPets();
         foreach (int id in views.Keys.ToArray()) Remove(id);
         foreach (var asset in assets.Values)

@@ -9,6 +9,7 @@ internal sealed class SteamRoom : IRoom
     private readonly CSteamID id;
     public ulong Lobby => id.m_SteamID;
     public ulong Self { get; }
+    public ulong Owner => SteamMatchmaking.GetLobbyOwner(id).m_SteamID;
     public int LocalSlot
     {
         get

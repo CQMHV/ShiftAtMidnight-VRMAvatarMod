@@ -14,7 +14,9 @@ Choose one method. No avatar is included.
 1. Open the game directory containing `ShiftAtMidnight.exe`. Put a trusted, self-contained VRM 1.0 `.vrm` file in **`ShiftAtMidnight-VRMAvatarMod/Models/`** there. All profiles for that game installation share this folder.
 2. In game, press **F8 → Refresh → Me → Player model**, select your avatar and click **Wear this model**. Close the menu with **F8**.
 
-Choose your pet under **F8 → Me → Pet model**. Share ID covers both models. Select a teammate or the default fallback and use the two tabs to set separate player and pet fallbacks. Unidentified pets use the pet default, then the game original.
+Choose your pet under **F8 → Me → Pet model**. Select a teammate or the default fallback and use the two tabs to set separate player and pet fallbacks. Unidentified pets use the pet default, then the game original.
+
+In **F8 → Rats & cockroaches**, guests follow the host's shared model IDs by default. Turn on **Ignore host** to use your choices for both species until you leave the lobby. Each species uses your selection if the host does not share a model or you lack the file, then the game original if your selection is unavailable. An explicit original from the host takes priority.
 
 ## Camera
 
