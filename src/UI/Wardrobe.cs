@@ -9,6 +9,10 @@ namespace ShiftAtMidnight.VRMAvatarMod.UI;
 internal sealed class Wardrobe(Session session) : IDisposable
 {
     private enum Target { Mine, Default, Peer }
+    private bool editingPet;
+    private string GlobalChoice => editingPet ? Settings.DefaultPet : Settings.Default;
+    private Dictionary<ulong, string> Overrides => editingPet ? Settings.PetOverrides : Settings.Players;
+    private string Announcement => editingPet ? session.Sync.PetId(peer) : CurrentPeer.Announced;
     private const int PageSize = 5;
     private Target target;
     private ulong peer;
@@ -28,9 +32,9 @@ internal sealed class Wardrobe(Session session) : IDisposable
     private Peer CurrentPeer => session.Peers.FirstOrDefault(p => p.Id == peer);
     private string ActiveChoice => target switch
     {
-        Target.Mine => Settings.Mine,
-        Target.Default => Settings.Default,
-        _ => Settings.Players.TryGetValue(peer, out var id) ? id : null
+        Target.Mine => editingPet ? Settings.Pet : Settings.Mine,
+        Target.Default => GlobalChoice,
+        _ => Overrides.TryGetValue(peer, out var id) ? id : null
     };
 
     public void Update()
@@ -68,7 +72,11 @@ internal sealed class Wardrobe(Session session) : IDisposable
             layout.Add(session.PlayersDisabled);
             layout.Add(session.Unresolved);
             layout.Add(session.LastError);
-            foreach (var p in session.Peers) { layout.Add(p.Id); layout.Add(p.Label); layout.Add(p.Announced); layout.Add(p.Shown); }
+            foreach (var p in session.Peers)
+            {
+                layout.Add(p.Id); layout.Add(p.Label); layout.Add(p.Announced); layout.Add(p.Shown);
+                layout.Add(session.Sync.PetId(p.Id));
+            }
             int key = layout.ToHashCode();
             if (key != lastLayout) { dirty = true; lastLayout = key; }
         }
@@ -103,6 +111,7 @@ internal sealed class Wardrobe(Session session) : IDisposable
         }
         open = true;
         cameraPanel = false;
+        editingPet = false;
         peerPage = 0;
         Focus(Target.Mine);
     }
@@ -141,10 +150,18 @@ internal sealed class Wardrobe(Session session) : IDisposable
 
     private void Commit()
     {
-        if (target == Target.Mine) Settings.Mine = selected;
-        else if (target == Target.Default) Settings.Default = selected;
-        else if (selected == null) Settings.Players.Remove(peer);
-        else Settings.Players[peer] = selected;
+        if (target == Target.Mine)
+        {
+            if (editingPet) Settings.Pet = selected;
+            else Settings.Mine = selected;
+        }
+        else if (target == Target.Default)
+        {
+            if (editingPet) Settings.DefaultPet = selected;
+            else Settings.Default = selected;
+        }
+        else if (selected == null) Overrides.Remove(peer);
+        else Overrides[peer] = selected;
         Save();
     }
 
@@ -187,13 +204,16 @@ internal sealed class Wardrobe(Session session) : IDisposable
         DrawDetails(b);
         b.Box(0, 597, 1112, 1, Line);
         string footer = target == Target.Mine
-            ? L("Shares your match slot and model ID only. Matching IDs use your local version.",
-                "仅同步本局角色编号和模型 ID。队友装有相同 ID 的模型时，会看到自己电脑上的版本。")
+            ? L("Shares player and pet IDs for this match and their model IDs. No names or files.",
+                "仅同步本局玩家与宠物编号及模型 ID，不发送宠物名和模型文件。")
             : L("Local only. A matching model always takes priority over your fallback.",
                 "仅对你生效。若本地存在队友正在使用的模型，优先显示该模型。");
-        if (session.Unresolved > 0)
+        if (session.Unresolved > 0 && !editingPet)
             footer = L("Unmatched players use the global fallback, then the game original. Check mod versions and sharing.",
                 "未匹配的队友先用全局回退，再用原版。请确认双方版本一致并开启同步。");
+        if (editingPet && target != Target.Mine)
+            footer = L("Missing pet models use the owner's override, then the pet default, then the original.",
+                "缺少宠物模型时，依次使用该玩家的宠物回退、全局宠物回退和游戏原版。");
         bool error = session.LastError.Length > 0 || session.Library.Issues.Count > 0 ||
             session.LobbyDisabled || session.PlayersDisabled;
         if (session.PlayersDisabled)
@@ -207,7 +227,7 @@ internal sealed class Wardrobe(Session session) : IDisposable
             footer = L("Duplicate ID · Keep one file and refresh · ", "ID 冲突，请只保留一份文件后重新扫描 · ") + session.Library.Conflicts[0];
         else if (session.Library.Issues.Count > 0) footer = session.Library.Issues[0];
         // A long ID can be truncated in a list row. Keep the entire key readable here.
-        string inspected = target == Target.Peer ? CurrentPeer.Announced : selected;
+        string inspected = target == Target.Peer ? Announcement : selected;
         bool fullId = !error && inspected is { Length: > 0 };
         b.Label(footer, 25, fullId ? 598 : 605, 875, fullId ? 24 : 34, 15, error ? Red : Muted);
         if (fullId)
@@ -263,11 +283,9 @@ internal sealed class Wardrobe(Session session) : IDisposable
             b.Label(title, 33, y + 4, 198, 27, 17, Cream, TextAnchor.MiddleLeft, true);
             b.Label(value, 33, y + 29, 198, 25, 14, focus ? Mint : Muted);
         }
-        b.Label(L("YOUR APPEARANCE", "我的外观"), 24, 94, 211, 32, 14, Muted, TextAnchor.MiddleLeft, true);
-        Row(132, L("My model", "我的模型"), Name(Settings.Mine), Target.Mine);
+        Row(110, L("Me", "我"), Name(editingPet ? Settings.Pet : Settings.Mine), Target.Mine);
         b.Button(L("Camera & face", "视角与表情"), 18, 552, 226, 35, () => { cameraPanel = true; dirty = true; });
-        b.Label(L("MISSING MODELS", "缺失模型时显示"), 24, 204, 220, 32, 14, Muted, TextAnchor.MiddleLeft, true);
-        Row(241, L("Default fallback", "全局回退"), Name(Settings.Default), Target.Default);
+        Row(186, L("Default fallback", "全局回退"), Name(GlobalChoice), Target.Default);
         var players = session.Peers;
         int pages = Math.Max(1, (players.Count + 2) / 3);
         peerPage = Math.Min(peerPage, pages - 1);
@@ -280,9 +298,12 @@ internal sealed class Wardrobe(Session session) : IDisposable
         int i = 0;
         foreach (var p in players.Skip(peerPage * 3).Take(3))
         {
-            bool missing = p.Announced != "" && (!session.Library.Has(p.Announced) || session.Failed.Contains(p.Announced));
+            bool Available(string id) => session.Library.Has(id) && !session.Failed.Contains(id);
+            string announced = editingPet ? session.Sync.PetId(p.Id) : p.Announced;
+            bool missing = announced != "" && !Available(announced);
+            string shown = editingPet ? announced == "" ? "" : Settings.ResolvePet(p.Id, announced, Available) : p.Shown;
             Row(351 + i++ * 68, string.IsNullOrWhiteSpace(p.Label) ? p.Id.ToString() : p.Label,
-                (missing ? L("Fallback · ", "回退 · ") : "") + Name(p.Shown), Target.Peer, p.Id);
+                (missing ? L("Fallback · ", "回退 · ") : "") + Name(shown), Target.Peer, p.Id);
         }
         if (players.Count == 0) b.Label(L("Teammates appear here during a shift.", "进入联机班次后，可在此为每位队友指定回退模型。"),
             25, 351, 204, 100, 16, Muted, TextAnchor.UpperLeft, false, true);
@@ -294,14 +315,10 @@ internal sealed class Wardrobe(Session session) : IDisposable
         int pages = (list.Count + PageSize - 1) / PageSize;
         page = Math.Clamp(page, 0, pages - 1);
         if (!list.Contains(selected)) selected = "";
-        string title = target switch
-        {
-            Target.Mine => L("Choose your model", "选择我的模型"),
-            Target.Default => L("Default fallback", "选择全局回退模型"),
-            _ => L("Fallback · ", "个人回退 · ") + CurrentPeer.Label
-        };
-        b.Label(title, 285, 94, 425, 44, 23, Cream, TextAnchor.MiddleLeft, true);
-        string subtitle = target == Target.Peer ? "Steam " + peer + "   /   " + Name(CurrentPeer.Announced) :
+        void Tab(bool pet) { editingPet = pet; Focus(target, peer); }
+        b.Button(L("Player model", "玩家模型"), 283, 94, 206, 38, () => Tab(false), !editingPet);
+        b.Button(L("Pet model", "宠物模型"), 498, 94, 206, 38, () => Tab(true), editingPet);
+        string subtitle = target == Target.Peer ? CurrentPeer.Label + "   /   " + Name(Announcement) :
             L("Current · ", "已选择 · ") + Name(ActiveChoice);
         b.Label(subtitle, 286, 134, 416, 28, 15, Muted);
         for (int k = 0; k < PageSize && page * PageSize + k < list.Count; k++)
@@ -314,7 +331,7 @@ internal sealed class Wardrobe(Session session) : IDisposable
             if (chosen) b.Box(283, y, 4, 64, Gold);
             b.Portrait(item, 295, y + 8, 48, key == null ? "=" : item == null ? "G" : "#");
             b.Label(Name(key), 357, y + 5, 240, 29, 18, Cream, TextAnchor.MiddleLeft, true);
-            b.Label(item == null ? (key == null ? Name(Settings.Default) : "Shift At Midnight") :
+            b.Label(item == null ? (key == null ? Name(GlobalChoice) : "Shift At Midnight") :
                 key, 357, y + 33, 248, 24, 14, Muted);
             if (key == ActiveChoice) b.Label(L("IN USE", "已选"), 606, y + 14, 84, 36, 14, Mint, TextAnchor.MiddleRight, true);
         }
@@ -336,7 +353,7 @@ internal sealed class Wardrobe(Session session) : IDisposable
         var item = session.Library.Find(selected);
         b.Portrait(item, 780, 101, 280, selected == null ? "=" : item == null ? "G" : "#");
         b.Label(Name(selected), 754, 389, 332, 37, 22, Cream, TextAnchor.MiddleLeft, true);
-        string byline = item == null ? selected == null ? Name(Settings.Default) : "Shift At Midnight" :
+        string byline = item == null ? selected == null ? Name(GlobalChoice) : "Shift At Midnight" :
             string.Join("   /   ", new[] { item.Info.Author, item.Info.Version }.Where(x => x.Length > 0));
         b.Label(byline, 754, 424, 330, 27, 15, Mint);
         if (item != null)
@@ -355,7 +372,12 @@ internal sealed class Wardrobe(Session session) : IDisposable
             b.Box(753, 532, 333, 47, Tile);
             b.Label(L("Selected", "已选择"), 753, 532, 333, 47, 17, Mint, TextAnchor.MiddleCenter, true);
         }
-        else b.Button(target == Target.Mine ? L("Wear this model", "使用这个模型") : L("Set fallback", "设为回退选项"),
+        else b.Button(target switch
+            {
+                Target.Mine when editingPet => L("Use for pets", "设为宠物模型"),
+                Target.Mine => L("Wear this model", "使用这个模型"),
+                _ => L("Set fallback", "设为回退选项")
+            },
             753, 532, 333, 47, Commit, true);
     }
 

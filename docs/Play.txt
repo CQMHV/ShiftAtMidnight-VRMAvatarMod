@@ -11,11 +11,12 @@ ShiftAtMidnight-VRMAvatarMod  |  Windows x64
    请确认下面这个文件存在。
    BepInEx\plugins\ShiftAtMidnight-VRMAvatarMod\ShiftAtMidnight.VRMAvatarMod.dll
 4. 在 ShiftAtMidnight.exe 所在目录打开 ShiftAtMidnight-VRMAvatarMod\Models，放入自己的 .vrm 文件。
-5. 启动游戏，按 F8，点“我的模型”，选中模型后点“使用这个模型”。
+5. 启动游戏，按 F8，点“我”→“玩家模型”，选中模型后点“使用这个模型”。
    游戏运行时新加的文件，点“重新扫描”即可加载。再按 F8 关闭菜单。
+   宠物换装请点“我”→“宠物模型”，选好后点“设为宠物模型”。队友和全局回退也分这两个选项。
 
 联机
-每位玩家都要安装模组。默认开启“同步标识”，仅分享角色编号和模型 ID。
+每位玩家都要安装模组。默认开启“同步标识”，仅分享本局玩家和宠物编号以及对应的模型 ID。
 要看到队友选择的模型，自己也要有同一份文件或相同 ID 的本地模型。
 缺少模型时可设“全局回退”，也能点某位队友单独指定。没有可用选项时显示原版。
 如需自定义 ID，给模型单独建一个子文件夹，放一个 .vrm 和一个 UTF-8 的 avatar.json。
@@ -35,7 +36,8 @@ English
 2. Use one installation method. Skip manual installation if you use a mod manager for VRMAvatarMod.
 3. Copy both BepInEx and ShiftAtMidnight-VRMAvatarMod into the directory containing ShiftAtMidnight.exe.
 4. Put a trusted, self-contained VRM 1.0 file in ShiftAtMidnight-VRMAvatarMod\Models under that game directory.
-5. Press F8, choose My model, select the avatar and click Wear this model. Use Refresh after adding files.
+5. Press F8, choose Me → Player model, select the avatar and click Wear this model. Use Refresh after adding files.
+   Choose Me → Pet model and click Use for pets. Share ID covers both models. Set separate fallbacks under each teammate.
    Close the menu during a shift. Press F5 to cycle through rear, front and first-person views.
    Scroll to zoom or hold Alt and move the mouse to orbit. Open F8 → Camera & face to toggle auto blink and lip sync, adjust the position
    and turn on Remember view to keep the selected view across sessions.

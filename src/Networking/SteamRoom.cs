@@ -41,9 +41,9 @@ internal sealed class SteamRoom : IRoom
         return new SteamRoom(steam._currentLobby);
     }
 
-    public string Read(ulong member) =>
-        SteamMatchmaking.GetLobbyMemberData(id, new CSteamID(member), ModInfo.LobbyKey);
+    public string Read(ulong member, string key) =>
+        SteamMatchmaking.GetLobbyMemberData(id, new CSteamID(member), key);
 
-    public void Write(string value) =>
-        SteamMatchmaking.SetLobbyMemberData(id, ModInfo.LobbyKey, value);
+    public void Write(string key, string value) =>
+        SteamMatchmaking.SetLobbyMemberData(id, key, value);
 }

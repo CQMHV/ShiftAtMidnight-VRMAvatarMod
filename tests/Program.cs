@@ -68,12 +68,30 @@ try
     Require(new Selections().Unmatched(Available) == "", "empty global model uses original");
     Require(prefs.Resolve(0, missing, Available) == "", "unverified peer");
     string settings = Path.Combine(directory, "preferences.json");
+    Require(prefs.Pet == "", "original pet by default");
+    prefs.Pet = other;
+    prefs.DefaultPet = modelId;
+    prefs.PetOverrides[2] = modelId;
     prefs.Save(settings);
     prefs.Language = "zh";
     Require(prefs.AutoBlink && prefs.LipSync, "expressions enabled by default");
     prefs.AutoBlink = prefs.LipSync = false;
     prefs.Save(settings);
     var loaded = Selections.Load(settings, false);
+    Require(loaded.Pet == other && loaded.Mine == modelId, "pet appearance is independent");
+    Require(loaded.DefaultPet == modelId && loaded.PetOverrides[2] == modelId && loaded.Players[2] == other,
+        "pet and player fallback settings persist separately");
+    var petMotion = new PetMotion();
+    petMotion.Step(0, .6f, .02f, false);
+    Require(petMotion.Swing == 0 && petMotion.Eat == 0, "idle pet");
+    for (int i = 0; i < 12; i++) petMotion.Step(.012f, .6f, .02f, false);
+    Require(petMotion.Swing > .8f, "walking pet");
+    petMotion.Step(3, .6f, .02f, false);
+    Require(petMotion.Swing == 0, "pet teleport resets stride");
+    for (int i = 0; i < 50; i++) petMotion.Step(0, .6f, .02f, true);
+    Require(petMotion.Eat > .99f && petMotion.Nod > 15, "pet eating pose");
+    for (int i = 0; i < 50; i++) petMotion.Step(0, .6f, .02f, false);
+    Require(petMotion.Eat < .01f, "pet returns to idle");
     Require(!loaded.AutoBlink && !loaded.LipSync, "expression toggles persist");
     var face = new FaceMotion();
     float peak = 0;
@@ -212,7 +230,7 @@ try
     // Two independent clients see the same lobby values but keep separate local libraries and choices.
     var alice = new FakeRoom();
     alice.Values[2] = "";
-    var bob = new FakeRoom { Self = 2, Values = alice.Values };
+    var bob = new FakeRoom { Self = 2, Values = alice.Values, Pets = alice.Pets };
     var a = new Sync();
     var b = new Sync();
     var aliceChoice = new Selections { Mine = "studio.day", Default = "studio.day" };
@@ -250,6 +268,63 @@ try
     Require(BobSees() == "" && AliceSees() == "studio.day", "removed local model withdraws own choice");
     Require(alice.Writes.SequenceEqual(new[] { "0:studio.day", "-", "0:studio.night", "0:-" }) && bob.Writes.Single() == "1:studio.night",
         "network traffic contains only changed IDs and clear markers");
+    var hostPets = new[] { (21u, "cat", "cat"), (22u, "dog", "dog") };
+    var guestPets = new[] { (22u, "", " dog "), (21u, "", "cat") };
+    uint hostPet = Sync.MatchPet(hostPets, "cat");
+    uint guestPet = Sync.MatchPet(guestPets, "dog");
+    Require(hostPet == 21 && guestPet == 22, "guest identifies the replicated nameplate without host fields");
+    Require(Sync.MatchPet(new[] { (21u, "cat", ""), (22u, "", "cat") }, "cat") == 0 &&
+        Sync.MatchPet(new[] { (21u, "", "") }, "") == 0, "no guessing on duplicate or empty names");
+    aliceChoice.Pet = "studio.day";
+    bobChoice.Pet = "studio.night";
+    bobChoice.DefaultPet = "studio.night";
+    bobChoice.PetOverrides[1] = "local.guest";
+    aFiles.Add("studio.night");
+    aliceChoice.DefaultPet = "studio.day";
+    a.Tick(alice, aliceChoice, aFiles.Contains, 5.5, hostPet);
+    b.Tick(bob, bobChoice, bFiles.Contains, 5.5, Sync.MatchPet(new[] { (22u, "", "") }, "dog"));
+    a.Tick(alice, aliceChoice, aFiles.Contains, 5.5, hostPet);
+    Require(a.PetModel(null, 22, aliceChoice, aFiles.Contains) == "studio.day", "guest nameplate pending");
+    b.Tick(bob, bobChoice, bFiles.Contains, 6, guestPet);
+    a.Tick(alice, aliceChoice, aFiles.Contains, 6, hostPet);
+    Require(a.PetModel(null, 22, aliceChoice, aFiles.Contains) == "studio.night" &&
+        b.PetRoute(null, 22) == "local-id" && a.PetRoute(null, 22) == "peer-id",
+        "guest pet changes on both clients after late nameplate replication");
+    aFiles.Remove("studio.night");
+    string PetSeen(int? slot, uint id) => b.PetModel(slot, id, bobChoice, bFiles.Contains);
+    Require(alice.Pets[1] == "21:studio.day" && alice.Pets[2] == "22:studio.night", "pet ID and model only");
+    Require(PetSeen(null, 21) == "local.guest" && PetSeen(null, 22) == "studio.night", "each pet has a distinct owner");
+    Require(a.PetModel(0, 22, aliceChoice, aFiles.Contains) == "studio.day", "direct authority beats inferred ownership");
+    bFiles.Add("studio.day");
+    Require(PetSeen(null, 21) == "studio.day" && PetSeen(0, 0) == "studio.day", "exact pet model wins");
+    bFiles.Remove("studio.day");
+    bobChoice.PetOverrides[1] = "absent.pet";
+    Require(PetSeen(null, 21) == "studio.night", "missing override uses pet default");
+    bobChoice.PetOverrides[1] = "";
+    Require(PetSeen(null, 21) == "", "explicit stock pet");
+    bobChoice.PetOverrides[1] = "local.guest";
+    alice.Values[3] = "2:-";
+    alice.Pets[3] = "21:local.guest";
+    b.Tick(bob, bobChoice, bFiles.Contains, 7, 22);
+    Require(PetSeen(null, 21) == "studio.night" && PetSeen(0, 21) == "local.guest", "ambiguous network ID");
+    alice.Values.Remove(3);
+    alice.Pets[1] = "21:../bad";
+    b.Tick(bob, bobChoice, bFiles.Contains, 8, 22);
+    Require(PetSeen(null, 21) == "studio.night" && b.PetId(1) == "", "malformed pet data rejected");
+    aliceChoice.Share = false;
+    a.Tick(alice, aliceChoice, aFiles.Contains, 9, 21);
+    b.Tick(bob, bobChoice, bFiles.Contains, 9, 22);
+    Require(alice.Pets[1] == "-" && b.PetId(1) == "" && PetSeen(null, 21) == "studio.night", "pet sharing off");
+    aliceChoice.Share = true;
+    aliceChoice.Pet = "";
+    a.Tick(alice, aliceChoice, aFiles.Contains, 10, 21);
+    b.Tick(bob, bobChoice, bFiles.Contains, 10, 22);
+    Require(PetSeen(null, 21) == "", "owner chose original");
+    alice.Values.Remove(1);
+    b.Tick(bob, bobChoice, bFiles.Contains, 11, 22);
+    Require(PetSeen(null, 21) == "studio.night", "departed pet owner removed");
+    bobChoice.DefaultPet = "";
+    Require(PetSeen(null, 21) == "", "unknown pet without default");
     File.WriteAllText(settings, "{\"Mine\":\"foo/bar\"}");
     Reject(() => Selections.Load(settings, false), "invalid model ID in preferences");
     Require(File.ReadAllText(settings).Contains("foo/bar"), "invalid settings preserved");
@@ -521,6 +596,11 @@ internal sealed class FakeRoom : IRoom
     public Dictionary<ulong, string> Values { get; init; } = new() { { 1, "" } };
     public readonly List<string> Writes = new();
     public IReadOnlyList<ulong> Members => Values.Keys.ToArray();
-    public string Read(ulong member) => Values[member];
-    public void Write(string value) { Writes.Add(value); Values[Self] = value; }
+    public Dictionary<ulong, string> Pets { get; init; } = new();
+    public string Read(ulong member, string key) => key == ModInfo.PetKey ? Pets.GetValueOrDefault(member) : Values[member];
+    public void Write(string key, string value)
+    {
+        if (key == ModInfo.PetKey) Pets[Self] = value;
+        else { Writes.Add(value); Values[Self] = value; }
+    }
 }

@@ -8,6 +8,9 @@ namespace ShiftAtMidnight.VRMAvatarMod.Models;
 public sealed class Selections
 {
     public string Mine { get; set; } = "";
+    public string Pet { get; set; } = "";
+    public string DefaultPet { get; set; } = "";
+    public Dictionary<ulong, string> PetOverrides { get; set; } = new();
     public string Default { get; set; } = "";
     public Dictionary<ulong, string> Players { get; set; } = new();
     public string Language { get; set; } = "en";
@@ -27,12 +30,24 @@ public sealed class Selections
         return ModelChecks.IsModelId(choice) && available(choice) ? choice : "";
     }
 
+    public string ResolvePet(ulong peer, string announced, Func<string, bool> available)
+    {
+        if (peer != 0 && ModelChecks.IsModelId(announced))
+        {
+            if (available(announced)) return announced;
+            if (PetOverrides.TryGetValue(peer, out var choice) && (choice == "" || available(choice)))
+                return choice;
+        }
+        return ModelChecks.IsModelId(DefaultPet) && available(DefaultPet) ? DefaultPet : "";
+    }
+
     private void Validate()
     {
         Camera ??= new CameraSettings();
         static bool Choice(string value) => value == "" || ModelChecks.IsModelId(value);
-        if (!Choice(Mine) || !Choice(Default) || Language is not ("en" or "zh") || Players == null ||
-            Players.Any(p => p.Key == 0 || !Choice(p.Value)))
+        if (!Choice(Mine) || !Choice(Pet) || !Choice(Default) || Language is not ("en" or "zh") || Players == null ||
+            Players.Any(p => p.Key == 0 || !Choice(p.Value)) || !Choice(DefaultPet) || PetOverrides == null ||
+            PetOverrides.Any(p => p.Key == 0 || !Choice(p.Value)))
             throw new InvalidDataException("Invalid appearance preferences");
     }
 

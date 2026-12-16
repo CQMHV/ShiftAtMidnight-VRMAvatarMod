@@ -7,6 +7,7 @@ internal static partial class ModInfo
     public const string Title = "ShiftAtMidnight-VRMAvatarMod";
     public const string PreferencesFile = Id + ".json";
     public const string LobbyKey = Id + ".model";
+    public const string PetKey = Id + ".pet";
     public const string ModelFolder = Title + "/Models";
     public static string ModelDirectory(string gameRoot) =>
         Path.Combine(gameRoot, ModelFolder.Replace('/', Path.DirectorySeparatorChar));

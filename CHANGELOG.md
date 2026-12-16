@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Choose a VRM for your pet in F8 → Me → Pet model. Pet appearances support Steam lobby ID sharing, independent per-player and global fallbacks, idle, walking and eating poses, blinking and SpringBone motion.
 - Automatic blinking and game voice lip sync for VRM 1.0 avatars with preset morph bindings. Each feature has its own switch in F8 → Camera & face.
 - Missing vowel bindings can use VRChat morph names. Missing blink bindings use VRChat names first, then MMD.
 

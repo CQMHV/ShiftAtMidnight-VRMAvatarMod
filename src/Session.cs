@@ -33,6 +33,12 @@ internal sealed class Session : IDisposable
     public string LastError { get; private set; } = "";
     public readonly HashSet<string> Failed = new();
     private readonly Dictionary<int, AvatarView> views = new();
+    private readonly Dictionary<int, PetView> pets = new();
+    private readonly FeatureGuard petGuard = new();
+    private readonly List<(Pet Pet, int? Slot, uint Id)> livePets = new();
+    private uint localPetId;
+    private readonly List<(uint Id, string Field, string Label)> petNames = new();
+    private string lastPetStatus;
     private readonly Dictionary<string, ModelAssets> assets = new();
     private readonly Dictionary<string, Task<Model>> reading = new();
     private readonly HashSet<string> errors = new();
@@ -109,6 +115,9 @@ internal sealed class Session : IDisposable
         if (Now >= next || reading.Values.Any(x => x.IsCompleted))
         {
             next = Now + 0.65;
+            livePets.Clear();
+            localPetId = 0;
+            petGuard.Run(DiscoverPets, PetFailed);
             lobby.Run(UpdateLobby, LobbyFailed);
             players.Run(Reconcile, PlayersFailed);
         }
@@ -117,7 +126,7 @@ internal sealed class Session : IDisposable
     private bool Available(string modelId) => Library.Has(modelId) && !Failed.Contains(modelId);
 
     // Keep Steam-specific references outside player discovery and its caller.
-    private void UpdateLobby() => Sync.Tick(SteamRoom.Current(), Prefs, Available, Now);
+    private void UpdateLobby() => Sync.Tick(SteamRoom.Current(), Prefs, Available, Now, localPetId);
 
     private void LobbyFailed(Exception error)
     {
@@ -200,6 +209,7 @@ internal sealed class Session : IDisposable
         }
         Peers = peers.OrderBy(p => p.Id).ToList();
         foreach (var id in views.Keys.Where(k => !keep.Contains(k)).ToArray()) Remove(id);
+        petGuard.Run(() => ReconcilePets(needed), PetFailed);
         foreach (var modelId in assets.Keys.Where(k => !needed.Contains(k)).ToArray())
         {
             assets[modelId].Dispose();
@@ -210,6 +220,86 @@ internal sealed class Session : IDisposable
             _ = reading[modelId].Exception;
             reading.Remove(modelId);
         }
+    }
+
+    private void PetFailed(Exception error)
+    {
+        livePets.Clear();
+        ClearPets();
+        Report("Pet binding", error);
+    }
+
+    private void DiscoverPets()
+    {
+        petNames.Clear();
+        foreach (var obj in Object.FindObjectsByType(Il2CppType.Of<Pet>(), FindObjectsSortMode.None))
+        {
+            var pet = obj.Cast<Pet>();
+            if (!pet || !pet.isActiveAndEnabled || !pet.anim) continue;
+            var network = pet.Object;
+            bool valid = network && network.IsValid;
+            int? slot = valid && network.InputAuthority.IsRealPlayer ? network.InputAuthority.PlayerId : null;
+            livePets.Add((pet, slot, valid ? network.Id.Raw : 0));
+            if (!slot.HasValue)
+            {
+                var label = pet.petNameText;
+                petNames.Add((valid ? network.Id.Raw : 0, pet.petName, label ? label.text : null));
+            }
+        }
+        if (petNames.Count > 0)
+            localPetId = Networking.Sync.MatchPet(petNames, PlayerPrefs.GetString("PetName", ""));
+    }
+
+    private void ReconcilePets(HashSet<string> needed)
+    {
+        if (livePets.Count == 0) lastPetStatus = null;
+        else
+        {
+            var routes = livePets.OrderBy(p => p.Id).Select(p => $"{p.Id}={Sync.PetRoute(p.Slot, p.Id)}");
+            string status = $"Pet links: fields={petNames.Count(p => !string.IsNullOrWhiteSpace(p.Field))}, " +
+                $"labels={petNames.Count(p => !string.IsNullOrWhiteSpace(p.Label))}, local={localPetId}, " +
+                string.Join(", ", routes);
+            if (status != lastPetStatus) Plugin.Logger.LogInfo(status);
+            lastPetStatus = status;
+        }
+        var live = new HashSet<int>();
+        foreach (var (pet, slot, networkId) in livePets)
+        {
+            string wanted = Sync.PetModel(slot, networkId, Prefs, Available);
+            if (!Sync.Connected && livePets.Count > 1 &&
+                !(slot.HasValue ? pet.HasInputAuthority : networkId != 0 && networkId == localPetId))
+                wanted = Prefs.ResolvePet(0, "", Available);
+            if (wanted.Length == 0) continue;
+            int id = pet.GetInstanceID();
+            live.Add(id);
+            needed.Add(wanted);
+            if (pets.TryGetValue(id, out var existing))
+            {
+                if (existing.ModelId == wanted && existing.Alive) continue;
+                RemovePet(id);
+            }
+            var shared = Acquire(wanted);
+            if (shared == null) continue;
+            try
+            {
+                pets.Add(id, new PetView(pet, shared, wanted));
+                Plugin.Logger.LogInfo("Applied local pet model " + wanted);
+            }
+            catch (Exception e) when (!FeatureGuard.MissingBinding(e)) { Report("Pet model", e); }
+        }
+        foreach (int id in pets.Keys.Where(id => !live.Contains(id)).ToArray()) RemovePet(id);
+    }
+
+    private void RemovePet(int id)
+    {
+        if (!pets.Remove(id, out var pet)) return;
+        try { pet.Dispose(); }
+        catch (Exception e) { Report("Restore pet", e); }
+    }
+
+    private void ClearPets()
+    {
+        foreach (int id in pets.Keys.ToArray()) RemovePet(id);
     }
 
     private ModelAssets Acquire(string modelId)
@@ -267,6 +357,21 @@ internal sealed class Session : IDisposable
         }
         foreach (int id in stale) Remove(id);
         stale.Clear();
+        foreach (var pair in pets)
+        {
+            try
+            {
+                if (pair.Value.Alive) pair.Value.Animate(Prefs);
+                else stale.Add(pair.Key);
+            }
+            catch (Exception e)
+            {
+                Report("Pet animation", e);
+                stale.Add(pair.Key);
+            }
+        }
+        foreach (int id in stale) RemovePet(id);
+        stale.Clear();
     }
 
     private void Remove(int id)
@@ -278,6 +383,7 @@ internal sealed class Session : IDisposable
 
     private void ClearViews()
     {
+        ClearPets();
         foreach (int id in views.Keys.ToArray()) Remove(id);
         foreach (var asset in assets.Values)
         {

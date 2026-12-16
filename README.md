@@ -14,7 +14,11 @@ Use one Windows x64 package across game versions. Unlisted versions can load but
 
 1. Choose one installation method. With a mod manager, install the Thunderstore package and launch the modded game once. For manual installation, close the game and make sure BepInEx 6 IL2CPP is installed. From either the GitHub Windows ZIP or the Thunderstore ZIP, copy only `BepInEx` and `ShiftAtMidnight-VRMAvatarMod` into the directory containing `ShiftAtMidnight.exe`. Merge matching folders.
 2. In that game directory, put a trusted, self-contained `.vrm` file in `ShiftAtMidnight-VRMAvatarMod/Models/`. All profiles for this installation share the folder. No avatar is included.
-3. Open **F8 → My model**, choose a model and click **Wear this model**. Select **Refresh** after changing files.
+3. Open **F8 → Me → Player model**, choose a model and click **Wear this model**. Select **Refresh** after changing files.
+
+Open **F8 → Me → Pet model** to choose your pet's VRM. Select a teammate or **Default fallback** and switch between **Player model** and **Pet model** to set independent local fallbacks. A missing pet model uses that teammate's pet override, then the pet default, then the original. Choose the original explicitly to skip the default.
+
+Pets use the game's assigned player when available. Otherwise the mod checks for a unique match with your saved pet name locally. Unresolved pets use the pet default, then the original.
 
 Close the menu during a shift and press **F5** to cycle through rear, front and first-person views. Scroll to zoom or hold **Alt** and move the mouse to orbit. Open **F8 → Camera & face** to adjust the camera position and enable **Remember view** across sessions.
 
@@ -24,7 +28,7 @@ The default ID is derived from the file contents. For a custom ID, put one model
 
 ### Multiplayer and privacy
 
-ID sharing is on by default. The mod writes the match slot and model ID or a clear marker to Steam lobby member data. It never uploads model files. Turn off **Share ID** to stop advertising your selection. A client that cannot match a slot may still display its own default fallback.
+ID sharing is on by default. The mod writes the player slot, pet network number and corresponding model IDs or clear markers to Steam lobby member data. It never uploads model files or pet names. Turn off **Share ID** to stop advertising both choices. A client that cannot match a slot may still display its own default fallback.
 
 - A matching local model takes priority. An explicit original character choice displays the game character.
 - When the announced ID is missing, select a teammate to override the global fallback. Select the default option to inherit it again.

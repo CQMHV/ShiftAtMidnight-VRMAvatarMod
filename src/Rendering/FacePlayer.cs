@@ -26,7 +26,7 @@ internal sealed class FacePlayer(PlayerManager player)
     public void Animate(Selections settings)
     {
         if (targets.Count == 0) return;
-        var sample = settings.LipSync && mouth ? voice.Read(player) : default;
+        var sample = player && settings.LipSync && mouth ? voice.Read(player) : default;
         motion.Step(Time.deltaTime, settings.AutoBlink, sample);
         try
         {
