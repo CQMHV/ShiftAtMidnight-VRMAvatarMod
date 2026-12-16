@@ -49,7 +49,7 @@ internal sealed class Board : IDisposable
             p.anchoredPosition = Vector2.zero;
             var stock = Resources.GetBuiltinResource(Il2CppType.Of<Font>(), "LegacyRuntime.ttf").Cast<Font>();
             font = Object.Instantiate(stock);
-            font.fontNames = new[] { "Microsoft YaHei UI", "Segoe UI", "Arial" };
+            font.fontNames = new[] { "Microsoft YaHei UI", "Microsoft JhengHei UI", "Yu Gothic UI", "Meiryo", "Segoe UI", "Arial" };
             if (modal)
             {
                 var glass = Element("Backdrop", 0, 0, width, height);
@@ -96,15 +96,19 @@ internal sealed class Board : IDisposable
         label.raycastTarget = false;
         label.supportRichText = false;
         label.color = color;
-        label.horizontalOverflow = HorizontalWrapMode.Wrap;
         label.verticalOverflow = VerticalWrapMode.Truncate;
-        label.text = multiline ? Clean(value, 260) : Fit(value, w, size, bold);
+        label.resizeTextForBestFit = true;
+        label.resizeTextMinSize = Math.Min(size, 12);
+        label.resizeTextMaxSize = size;
+        label.horizontalOverflow = HorizontalWrapMode.Wrap;
+        label.text = multiline ? Clean(value, 320, true) : Fit(value, w, label.resizeTextMinSize, bold);
     }
 
-    private static string Clean(string value, int max)
+    private static string Clean(string value, int max, bool multiline = false)
     {
         if (string.IsNullOrEmpty(value)) return "";
-        return new string(value.Take(max).Select(c => char.IsControl(c) || c is >= '\u202a' and <= '\u202e' ? ' ' : c).ToArray());
+        return new string(value.Take(max).Select(c =>
+            (char.IsControl(c) && !(multiline && c == '\n')) || c is >= '\u202a' and <= '\u202e' ? ' ' : c).ToArray());
     }
 
     private static string Fit(string input, float w, int size, bool bold)
@@ -113,7 +117,7 @@ internal sealed class Board : IDisposable
         float length = 0;
         for (int i = 0; i < text.Length; i++)
         {
-            length += size * (text[i] > 255 ? 1.02f : char.IsUpper(text[i]) ? .70f : bold ? .59f : .53f);
+            length += size * (text[i] >= 0x3000 ? 1.02f : char.IsUpper(text[i]) ? .70f : bold ? .59f : .53f);
             if (length > w - 3)
             {
                 int cut = Math.Max(0, i - 2);
