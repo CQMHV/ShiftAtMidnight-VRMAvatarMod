@@ -5,11 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-16
+
 ### Added
 
 - Choose a VRM for your pet in F8 → Me → Pet model. Pet appearances support Steam lobby ID sharing, independent per-player and global fallbacks, idle, walking and eating poses, blinking and SpringBone motion.
 - Automatic blinking and game voice lip sync for VRM 1.0 avatars with preset morph bindings. Each feature has its own switch in F8 → Camera & face.
 - Missing vowel bindings can use VRChat morph names. Missing blink bindings use VRChat names first, then MMD.
+
+### Changed
+
+- In F8, choose yourself, a teammate or the default fallback, then select the player or pet tab. Update everyone in the lobby for pet sharing. When the game supplies no owner, use distinct pet names so the mod can identify each pet locally.
 
 ### Fixed
 
@@ -62,7 +68,8 @@ This release has not been tested in game. See the [installation guide](https://g
 - Share model IDs through the Steam lobby. Teammates with the mod use their own local copies of matching avatars. Sharing is enabled by default and can be turned off. Model files stay on your device.
 - Set a global fallback avatar and override it for individual teammates whose models are missing locally. Preferences are saved on your device.
 
-[Unreleased]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.0.1...main
+[Unreleased]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.1.0...main
+[1.1.0]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v0.2.0...v1.0.0
 [0.2.0]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v0.1.0...v0.2.0

@@ -51,7 +51,7 @@ if (!$Version.Contains('-')) {
         name = 'VRMAvatarMod'
         version_number = $Version
         website_url = 'https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod'
-        description = 'Wear your own VRM 1.0 avatar in Shift At Midnight. Switch to third person, see matching teammate models and enjoy automatic hand poses and SpringBone motion.'
+        description = 'Use VRM 1.0 avatars for players and pets in Shift At Midnight. Includes multiplayer ID sharing, third-person views, blinking, voice lip sync and SpringBone motion.'
         dependencies = @('BepInEx-BepInExPack_IL2CPP-6.0.788')
     } | ConvertTo-Json
     $packages.Thunderstore = Write-ModArchive (Join-Path $OutputDirectory "CQMHV-VRMAvatarMod-$Version.zip") ($install + [ordered]@{

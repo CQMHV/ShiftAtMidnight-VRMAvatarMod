@@ -8,6 +8,7 @@ Use the same Windows x64 ZIP for all game versions. The mod does not block unfam
 
 | Game | VRMAvatarMod | Result | Scope |
 | --- | --- | --- | --- |
+| 1.0.3 | 1.1.0 | Multiplayer pet sync tested in preview | Host and guest confirmed distinct pet appearances in the pre-release build. Use distinct pet names when the game does not assign ownership. |
 | 1.0.3 and 1.1.0 | 1.0.0 and 1.0.1 | Build verified | Compiled against each game's BepInEx 6.0.0-be.788 references. Preview builds received in-game testing. Live multiplayer on the release builds remains unverified. |
 | Unconfirmed builds | 0.2.0 | Untested in game | Compiled against two sets of BepInEx 6.0.0-be.788 references. Their game versions could not be confirmed. |
 | 1.0.3 | 0.1.0 | Untested in game | Compiled against local BepInEx 6.0.0-be.788 references. Compilation alone does not confirm gameplay. |
