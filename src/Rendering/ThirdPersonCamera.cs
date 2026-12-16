@@ -5,12 +5,15 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using RenderCallback = Il2CppSystem.Action<UnityEngine.Rendering.ScriptableRenderContext, UnityEngine.Camera>;
+using CameraList = Il2CppSystem.Collections.Generic.List<UnityEngine.Camera>;
+using ContextCallback = Il2CppSystem.Action<UnityEngine.Rendering.ScriptableRenderContext, Il2CppSystem.Collections.Generic.List<UnityEngine.Camera>>;
 
 namespace ShiftAtMidnight.VRMAvatarMod.Rendering;
 
 internal sealed class ThirdPersonCamera : IDisposable
 {
     private RenderCallback begin, end;
+    private ContextCallback endContext;
     private Camera target, rendering;
     private FPSController orbit;
     private float sensitivity, yaw, pitch, distance;
@@ -22,6 +25,7 @@ internal sealed class ThirdPersonCamera : IDisposable
     private PlayerManager owner;
     private Camera collectedFor;
     private readonly List<Renderer> hands = new();
+    private readonly List<Renderer> hiddenHands = new();
     private readonly List<Renderer> body = new();
     private readonly List<(Animator Animator, bool HasCrouch, bool HasAir, Locomotion Original)> animators = new();
     private Vector3 previousPosition;
@@ -37,6 +41,7 @@ internal sealed class ThirdPersonCamera : IDisposable
 
     public int? Prepare(Session current, bool menu)
     {
+        RestoreHands();
         RestoreFrame();
         if (renderError != null) throw new InvalidOperationException("Camera render callback failed", renderError);
         session = current;
@@ -226,24 +231,28 @@ internal sealed class ThirdPersonCamera : IDisposable
             var mesh = root.Find(name);
             if (mesh) AddBody(mesh.GetComponent<SkinnedMeshRenderer>());
         }
-        void CollectHands(GameObject item)
+        void CollectHands(GameObject item, bool held = false)
         {
             if (!item || item.transform == player.transform) return;
             foreach (var part in item.GetComponentsInChildren<Renderer>(true))
-                if ((part.TryCast<MeshRenderer>() || part.TryCast<SkinnedMeshRenderer>()) &&
+                if (part && (held || part.TryCast<MeshRenderer>() || part.TryCast<SkinnedMeshRenderer>()) &&
                     !part.transform.IsChildOf(root) && !body.Contains(part) && !hands.Contains(part))
                     hands.Add(part);
         }
         CollectHands(camera.gameObject);
         CollectHands(player.cameraHolder);
+        var holders = player.transform.Find("SwayObjectHolders");
+        if (holders) CollectHands(holders.gameObject, true);
         if (player.inventoryMan && player.inventoryMan.holdingObjs != null)
-            foreach (var item in player.inventoryMan.holdingObjs) CollectHands(item);
+            foreach (var item in player.inventoryMan.holdingObjs) CollectHands(item, true);
     }
 
     private void Subscribe()
     {
         begin = (Action<ScriptableRenderContext, Camera>)Begin;
         end = (Action<ScriptableRenderContext, Camera>)End;
+        endContext = (Action<ScriptableRenderContext, CameraList>)EndContext;
+        RenderPipelineManager.add_endContextRendering(endContext);
         RenderPipelineManager.add_endCameraRendering(end);
         RenderPipelineManager.add_beginCameraRendering(begin);
     }
@@ -254,7 +263,20 @@ internal sealed class ThirdPersonCamera : IDisposable
     {
         try
         {
-            if (!target || camera != target || rendering || !owner || renderError != null) return;
+            if (!target || !camera || !owner || renderError != null) return;
+            // The player's UI camera renders held items after the gameplay camera.
+            // Keep them suppressed across the stack, without masking the HUD layer.
+            if (camera != target && !camera.transform.IsChildOf(target.transform)) return;
+            if (hiddenHands.Count == 0)
+            {
+                foreach (var part in hands)
+                {
+                    if (!part || !part.enabled || part.forceRenderingOff || !part.gameObject.activeInHierarchy) continue;
+                    hiddenHands.Add(part);
+                    part.forceRenderingOff = true;
+                }
+            }
+            if (camera != target || rendering) return;
             var eye = camera.transform;
             savedPosition = eye.localPosition;
             savedRotation = eye.localRotation;
@@ -277,8 +299,6 @@ internal sealed class ThirdPersonCamera : IDisposable
                 Change(part, true);
             }
             camera.cullingMask = layers;
-            foreach (var part in hands)
-                if (part && part.enabled && part.gameObject.activeInHierarchy) Change(part, false);
             if (!logged)
             {
                 logged = true;
@@ -305,6 +325,19 @@ internal sealed class ThirdPersonCamera : IDisposable
     {
         try { if (camera == rendering) RestoreFrame(); }
         catch (Exception e) { renderError = e; }
+    }
+
+    private void EndContext(ScriptableRenderContext context, CameraList cameras)
+    {
+        try { RestoreHands(); }
+        catch (Exception e) { renderError = e; }
+    }
+
+    private void RestoreHands()
+    {
+        foreach (var part in hiddenHands)
+            if (part) part.forceRenderingOff = false;
+        hiddenHands.Clear();
     }
 
     private void RestoreFrame()
@@ -353,12 +386,14 @@ internal sealed class ThirdPersonCamera : IDisposable
     public void Dispose()
     {
         target = null;
-        try { RestoreFrame(); }
+        try { RestoreHands(); RestoreFrame(); }
         finally
         {
             Suspend();
             if (begin != null) RenderPipelineManager.remove_beginCameraRendering(begin);
             if (end != null) RenderPipelineManager.remove_endCameraRendering(end);
+            if (endContext != null) RenderPipelineManager.remove_endContextRendering(endContext);
+            endContext = null;
             begin = end = null;
         }
     }
