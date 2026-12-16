@@ -4,6 +4,7 @@
         <OutputType>Exe</OutputType>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="../src/UI/WardrobeInput.cs" />
         <Compile Include="../src/ModInfo.cs;../src/Compatibility.cs;../src/Models/*.cs;../src/Vrm/*.cs;../src/Networking/Sync.cs" />
     </ItemGroup>
 </Project>

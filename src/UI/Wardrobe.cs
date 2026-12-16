@@ -23,7 +23,10 @@ internal sealed class Wardrobe(Session session) : IDisposable
     private Board board;
     private bool open, locker, dirty = true, wasVisible, hadCursorPermission, ownsCursor;
     private bool cameraPanel;
-    public bool IsOpen => open;
+    private WardrobeInput input;
+    private bool closing;
+    public bool IsOpen => open || closing;
+    public bool OwnsCameraLocks => input?.OwnsCameraLocks == true;
     private CursorLockMode previousLock;
     private PlayerManager local;
     private int lastLayout;
@@ -52,8 +55,13 @@ internal sealed class Wardrobe(Session session) : IDisposable
         var client = ClientPlayer.Instance;
         var player = client ? client.playerMan : null;
         bool nowLocker = player && player.customizablesMenuOpen;
-        if (open && ((locker && !nowLocker) || local != player)) Close();
+        if (IsOpen && ((locker && !nowLocker) || local != player)) Release();
         if (nowLocker != locker) { locker = nowLocker; dirty = true; }
+        if (closing)
+        {
+            input?.Block();
+            return;
+        }
         var keyboard = Keyboard.current;
         if (keyboard != null && keyboard.f8Key.wasPressedThisFrame)
         {
@@ -63,6 +71,7 @@ internal sealed class Wardrobe(Session session) : IDisposable
 
         if (open)
         {
+            input?.Block();
             if (ownsCursor)
             {
                 Cursor.lockState = CursorLockMode.None;
@@ -125,6 +134,11 @@ internal sealed class Wardrobe(Session session) : IDisposable
             local.dontAllowLockCursor = true;
         }
         open = true;
+        if (local)
+        {
+            input = new WardrobeInput(local);
+            input.Block();
+        }
         cameraPanel = false;
         editingPet = false;
         peerPage = 0;
@@ -133,13 +147,27 @@ internal sealed class Wardrobe(Session session) : IDisposable
 
     private void Close()
     {
+        // Keep the click and Escape consumed through the game's Update pass.
+        closing = open;
+    }
+
+    public void FinishFrame()
+    {
+        if (!closing || Mouse.current?.leftButton.isPressed == true) return;
+        Release();
+    }
+
+    private void Release()
+    {
+        input?.Dispose();
+        input = null;
         if (open && ownsCursor)
         {
             if (local) local.dontAllowLockCursor = hadCursorPermission;
             Cursor.lockState = previousLock;
             Cursor.visible = wasVisible;
         }
-        open = false;
+        open = closing = false;
         local = null;
         dirty = true;
     }
@@ -434,7 +462,7 @@ internal sealed class Wardrobe(Session session) : IDisposable
 
     public void Dispose()
     {
-        Close();
+        Release();
         board?.Dispose();
         board = null;
     }

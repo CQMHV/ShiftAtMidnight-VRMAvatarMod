@@ -23,6 +23,7 @@ void Reject(Action action, string name)
 
 try
 {
+    ShiftAtMidnight.VRMAvatarMod.UI.WardrobeInputTests.Run(Require);
     Require(ModInfo.Title == "ShiftAtMidnight-VRMAvatarMod" && ModInfo.Id == "shiftatmidnight.vrmavatarmod",
         "project name and BepInEx plugin ID");
     Require(ModInfo.PreferencesFile == "shiftatmidnight.vrmavatarmod.json", "preferences file");

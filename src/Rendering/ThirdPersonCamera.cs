@@ -39,7 +39,7 @@ internal sealed class ThirdPersonCamera : IDisposable
     private float saveAt;
     private bool logged, waiting;
 
-    public int? Prepare(Session current, bool menu)
+    public int? Prepare(Session current, bool menu, bool wardrobeLocks)
     {
         RestoreHands();
         RestoreFrame();
@@ -72,9 +72,10 @@ internal sealed class ThirdPersonCamera : IDisposable
         if (!player || !fps || !camera || !camera.isActiveAndEnabled ||
             !PlayerManager.IsNetworkBehaviourValid(player) || !player.HasInputAuthority ||
             !player.thirdPersonMan || !player.thirdPersonMan.bodyAnim || !fps.isActiveAndEnabled ||
-            player.dead || player.downed || player.paused || player.customizablesMenuOpen ||
+            player.dead || player.downed || player.customizablesMenuOpen ||
+            (!wardrobeLocks && (player.paused || fps.lockCam)) ||
             player.lookingAtShelf || player.lookingAtComputer || player.startedFinalCutscene ||
-            player.insideVent || player.completingDay || fps.lookAtState || fps.lockCam ||
+            player.insideVent || player.completingDay || fps.lookAtState ||
             (player.spectatingCamera && player.spectatingCamera.activeInHierarchy) ||
             (player.interactMan && player.interactMan.holdInteracting))
         {

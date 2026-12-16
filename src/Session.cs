@@ -413,7 +413,7 @@ internal sealed class Session : IDisposable
         int? local = null;
         if (!cameraFailed)
         {
-            try { local = camera.Prepare(this, wardrobe?.IsOpen == true); }
+            try { local = camera.Prepare(this, wardrobe?.IsOpen == true, wardrobe?.OwnsCameraLocks == true); }
             catch (Exception e)
             {
                 cameraFailed = true;
@@ -421,6 +421,12 @@ internal sealed class Session : IDisposable
                 try { camera.Dispose(); }
                 catch (Exception cleanup) { Report("Restore camera", cleanup); }
             }
+        }
+        try { wardrobe?.FinishFrame(); }
+        catch (Exception e)
+        {
+            Report("Restore wardrobe input", e);
+            CloseWardrobe();
         }
         foreach (var pair in views)
         {
