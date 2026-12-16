@@ -4,7 +4,7 @@
 
 A client-side avatar mod for **Shift At Midnight** on Windows x64. Choose a local VRM 1.0 model with **F8**. Teammates with the mod see their local copy of the same model ID. Each player controls their own fallback choices.
 
-**Testing and limitations.** Third-person movement, hand poses and SpringBone motion were playtested in preview builds. Live multiplayer verification of 1.0.1 is pending. The renderer uses URP/Lit and does not reproduce full MToon lighting, dynamic expressions, gaze or node constraints.
+**Testing and limitations.** Third-person movement, hand poses and SpringBone motion were playtested in preview builds. Live multiplayer verification of 1.0.1 is pending. The renderer uses URP/Lit and does not reproduce full MToon lighting, custom expressions, gaze or node constraints.
 
 ## Game versions
 
@@ -16,7 +16,9 @@ Use one Windows x64 package across game versions. Unlisted versions can load but
 2. In that game directory, put a trusted, self-contained `.vrm` file in `ShiftAtMidnight-VRMAvatarMod/Models/`. All profiles for this installation share the folder. No avatar is included.
 3. Open **F8 → My model**, choose a model and click **Wear this model**. Select **Refresh** after changing files.
 
-Close the menu during a shift and press **F5** to cycle through rear, front and first-person views. Scroll to zoom or hold **Alt** and move the mouse to orbit. Open **F8 → Camera** to adjust the camera position and enable **Remember view** across sessions.
+Close the menu during a shift and press **F5** to cycle through rear, front and first-person views. Scroll to zoom or hold **Alt** and move the mouse to orbit. Open **F8 → Camera & face** to adjust the camera position and enable **Remember view** across sessions.
+
+Auto blink is on by default. Toggle it in **F8 → Camera & face**.
 
 The default ID is derived from the file contents. For a custom ID, put one model and an [optional avatar.json](docs/Models.md) in a dedicated subdirectory. Neither Unity nor an authoring SDK is required to play.
 

@@ -255,7 +255,7 @@ internal sealed class Session : IDisposable
         {
             try
             {
-                if (pair.Value.Alive) pair.Value.Animate(pair.Key == local);
+                if (pair.Value.Alive) pair.Value.Animate(pair.Key == local, Prefs);
                 else stale.Add(pair.Key);
             }
             catch (Exception e)

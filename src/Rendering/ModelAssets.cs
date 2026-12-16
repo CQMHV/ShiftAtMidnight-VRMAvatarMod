@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using ShiftAtMidnight.VRMAvatarMod.Models;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Bindings;
 using Object = UnityEngine.Object;
 
 namespace ShiftAtMidnight.VRMAvatarMod.Rendering;
@@ -11,7 +12,7 @@ namespace ShiftAtMidnight.VRMAvatarMod.Rendering;
 internal sealed class ModelAssets : IDisposable
 {
     private readonly List<Object> owned = new();
-    private readonly List<(int Node, int[] Bones, Mesh Mesh, Material[] Materials)> groups = new();
+    private readonly List<(int Node, int[] Bones, Mesh Mesh, Material[] Materials, FaceBinding[] Face)> groups = new();
     public readonly Part[] Parts;
     public readonly SpringRig Springs;
 
@@ -27,7 +28,7 @@ internal sealed class ModelAssets : IDisposable
             {
                 var mesh = MakeMesh(group);
                 groups.Add((group.Node, group.Bones, mesh,
-                    group.Sections.Select(section => materials[section.Material]).ToArray()));
+                    group.Sections.Select(section => materials[section.Material]).ToArray(), AddShapes(mesh, group)));
             }
         }
         catch
@@ -131,7 +132,37 @@ internal sealed class ModelAssets : IDisposable
         return mesh;
     }
 
-    public (Transform[] Nodes, Dictionary<BoneSlot, Transform> Slots) Instantiate(Transform parent, int layer)
+    private static unsafe FaceBinding[] AddShapes(Mesh mesh, Group group)
+    {
+        var bindings = new FaceBinding[group.Shapes.Length];
+        try
+        {
+            for (int i = 0; i < bindings.Length; i++)
+            {
+                var shape = group.Shapes[i];
+                string name = $"{shape.Key}_{i}";
+                fixed (char* label = name)
+                fixed (float* positions = shape.Positions)
+                fixed (float* normals = shape.Normals)
+                {
+                    var key = new ManagedSpanWrapper(label, name.Length);
+                    var delta = new ManagedSpanWrapper(positions, shape.Positions.Length / 3);
+                    var normal = normals == null ? default : new ManagedSpanWrapper(normals, shape.Normals.Length / 3);
+                    var tangent = default(ManagedSpanWrapper);
+                    Mesh.AddBlendShapeFrame_Injected(mesh.GetCachedPtr(), ref key, 100f, ref delta, ref normal, ref tangent);
+                }
+                bindings[i] = new FaceBinding(shape.Key, shape.Weight, shape.Binary);
+            }
+            return bindings;
+        }
+        catch (Exception e)
+        {
+            Plugin.Logger.LogWarning($"Could not load facial expressions: {e.Message}");
+            return Array.Empty<FaceBinding>();
+        }
+    }
+
+    public (Transform[] Nodes, Dictionary<BoneSlot, Transform> Slots) Instantiate(Transform parent, int layer, FacePlayer face)
     {
         var nodes = new Transform[Parts.Length];
         var target = new Dictionary<BoneSlot, Transform>();
@@ -148,21 +179,22 @@ internal sealed class ModelAssets : IDisposable
             t.localScale = new Vector3(p[7], p[8], p[9]);
             if (part.BoneSlot != BoneSlot.None) target.Add(part.BoneSlot, t);
         }
-        AddRenderers(nodes);
+        AddRenderers(nodes, face);
         return (nodes, target);
     }
 
-    private void AddRenderers(Transform[] transforms)
+    private void AddRenderers(Transform[] transforms, FacePlayer face)
     {
         foreach (var g in groups)
         {
             var go = transforms[g.Node].gameObject;
             Renderer renderer;
-            if (g.Bones.Length > 0)
+            if (g.Bones.Length > 0 || g.Face.Length > 0)
             {
                 var skin = go.AddComponent<SkinnedMeshRenderer>();
                 skin.sharedMesh = g.Mesh;
-                skin.bones = g.Bones.Select(b => transforms[b]).ToArray();
+                if (g.Bones.Length > 0) skin.bones = g.Bones.Select(b => transforms[b]).ToArray();
+                if (g.Face.Length > 0) face.Add(skin, g.Face);
                 skin.updateWhenOffscreen = true;
                 renderer = skin;
             }

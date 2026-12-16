@@ -7,7 +7,7 @@ namespace ShiftAtMidnight.VRMAvatarMod.Vrm;
 internal sealed partial class VrmReader
 {
     private int vertexCount;
-    private readonly record struct Channels(int Position, int Normal, int UV, int Joints, int Weights);
+    private readonly record struct Channels(int Position, int Normal, int UV, int Joints, int Weights, int MorphPart);
 
     private Group ReadGroup(int node, JsonElement mesh, int skin)
     {
@@ -15,14 +15,17 @@ internal sealed partial class VrmReader
         ReadSkin(group, skin);
         var sections = new List<Section>();
         var sources = new Dictionary<Channels, (int Start, int Count)>();
+        expressions.TryGetValue(node, out var binds);
+        var primitives = mesh.GetProperty("primitives");
         int count = 0;
-        foreach (var p in mesh.GetProperty("primitives").EnumerateArray())
+        foreach (var p in primitives.EnumerateArray())
         {
             var a = p.GetProperty("attributes");
             Require(!a.TryGetProperty("WEIGHTS_1", out _) && !a.TryGetProperty("JOINTS_1", out _),
                 "More than four skin influences per vertex");
             var channels = new Channels(a.GetProperty("POSITION").GetInt32(), Int(a, "NORMAL", -1),
-                Int(a, "TEXCOORD_0", -1), Int(a, "JOINTS_0", -1), Int(a, "WEIGHTS_0", -1));
+                Int(a, "TEXCOORD_0", -1), Int(a, "JOINTS_0", -1), Int(a, "WEIGHTS_0", -1),
+                binds == null ? -1 : sections.Count);
             Require((skin >= 0 && channels.Joints >= 0 && channels.Weights >= 0) ||
                 (skin < 0 && channels.Joints == -1 && channels.Weights == -1), "Missing or unexpected skin attributes");
             if (!sources.TryGetValue(channels, out var source))
@@ -87,6 +90,8 @@ internal sealed partial class VrmReader
                 ReadWeights(group, weights, channels, source.Start, source.Count);
         }
         group.Weights = weights.ToArray();
+        if (binds != null)
+            group.Shapes = ReadShapes(binds, primitives, sources, count);
         return group;
     }
 

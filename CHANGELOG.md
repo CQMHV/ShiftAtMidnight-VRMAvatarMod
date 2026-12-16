@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Automatic blinking for VRM 1.0 avatars with preset morph bindings. Toggle it in F8 → Camera & face.
+
 ### Fixed
 
 - Fixed transparent hair and other overlapping surfaces drawing in the wrong order by honoring MToon depth writing and render queue offsets.

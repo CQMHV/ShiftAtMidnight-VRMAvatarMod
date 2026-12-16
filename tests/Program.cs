@@ -70,8 +70,19 @@ try
     string settings = Path.Combine(directory, "preferences.json");
     prefs.Save(settings);
     prefs.Language = "zh";
+    Require(prefs.AutoBlink, "expressions enabled by default");
+    prefs.AutoBlink = false;
     prefs.Save(settings);
     var loaded = Selections.Load(settings, false);
+    Require(!loaded.AutoBlink, "expression toggles persist");
+    var face = new FaceMotion();
+    float peak = 0;
+    for (int frame = 0; frame < 250; frame++)
+    {
+        face.Step(1f / 60, true);
+        peak = Math.Max(peak, face.Weight(Preset.Blink, false));
+    }
+    Require(peak == 1, "automatic blink reaches full closure");
     Require(loaded.Mine == modelId && loaded.Players[3] == "" && loaded.Language == "zh", "preferences survive atomic replace");
     Require(HandPose.Held(false, false) == (false, false), "empty hands");
     Require(HandPose.Held(true, false) == (false, true), "right hand holds one item");
@@ -258,6 +269,11 @@ try
         using var input = File.OpenRead(path);
         var model = VrmFile.Read(input);
         Require(model.Groups.Length > 0 && model.Info.Triangles > 0, "external model geometry");
+        var shapes = model.Groups.SelectMany(g => g.Shapes).ToArray();
+        Console.WriteLine("Nonzero face shapes: " + string.Join(", ", shapes
+            .Where(s => s.Positions.Any(v => v != 0)).Select(s => s.Key).Distinct()));
+        Require(model.Groups.All(g => g.Shapes.All(s => s.Positions.Length == g.Vertices.Length &&
+            (s.Normals == null || s.Normals.Length == g.Vertices.Length))), "external expression lengths");
         Require(model.Groups.Any(g => g.Bones.Length > 0 && g.Weights.Length > 0), "external model skin");
         Require(VrmFile.ReadDetails(input).Id == model.Info.Id, "external model identity");
         var world = new Matrix4x4[model.Nodes.Length];
@@ -384,6 +400,22 @@ try
             return VrmFile.Read(output, "studio.test");
         }
         void Bad(Action<System.Text.Json.Nodes.JsonNode> change, string name) => Reject(() => Changed(change), name);
+        void AddFace(System.Text.Json.Nodes.JsonNode j)
+        {
+            j["extensions"]["VRMC_vrm"]["expressions"] = System.Text.Json.Nodes.JsonNode.Parse("""
+                {"preset":{"blink":{"isBinary":true,"morphTargetBinds":[{"node":15,"index":0,"weight":0.75}]}}}
+                """);
+            j["meshes"][0]["primitives"][0]["targets"] = System.Text.Json.Nodes.JsonNode.Parse(
+                """[{"POSITION":7},{"POSITION":0,"NORMAL":1}]""");
+            j["accessors"].AsArray().Add(System.Text.Json.Nodes.JsonNode.Parse("""
+                {"componentType":5126,"type":"VEC3","count":3,"sparse":{"count":1,
+                  "indices":{"bufferView":1,"byteOffset":1,"componentType":5121},"values":{"bufferView":2}}}
+                """));
+        }
+        var expressions = Changed(AddFace).Groups[0].Shapes;
+        Require(expressions.Length == 1 && expressions[0].Key == Preset.Blink && expressions[0].Binary &&
+            expressions[0].Weight == .75f && expressions[0].Positions[3] == -1, "sparse mirrored blink");
+        Bad(j => { AddFace(j); j["accessors"][7]["sparse"]["indices"]["byteOffset"] = 3; }, "bad sparse index range");
         Finish Material(string mode, string toon = null) => Changed(j =>
         {
             var m = j["materials"][0];

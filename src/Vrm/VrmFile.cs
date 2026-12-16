@@ -156,6 +156,7 @@ internal sealed partial class VrmReader : IDisposable
         if (!geometry) return result;
 
         ReadMaterials();
+        ReadExpressions();
         result.Groups = instances.Select(i => ReadGroup(i.Node, At(root.GetProperty("meshes"), i.Mesh), i.Skin)).ToArray();
         ModelChecks.Validate(result);
         return result;

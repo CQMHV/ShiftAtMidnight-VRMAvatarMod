@@ -34,11 +34,13 @@ internal sealed partial class VrmReader
         }
     }
 
-    private Channel ReadChannel(int id, string shape, int expectedCount = -1, bool integer = false, bool normalized = false)
+    private Channel ReadChannel(int id, string shape, int expectedCount = -1, bool integer = false, bool normalized = false,
+        bool morph = false)
     {
         var a = At(accessors, id);
         Require(a.GetProperty("type").GetString() == shape, "Expected " + shape);
-        Require(!a.TryGetProperty("sparse", out _), "Sparse base geometry is not supported");
+        bool sparse = a.TryGetProperty("sparse", out var patch);
+        Require(!sparse || morph, "Sparse base geometry is not supported");
         int components = shape switch { "SCALAR" => 1, "VEC2" => 2, "VEC3" => 3, "VEC4" => 4, "MAT4" => 16, _ => 0 };
         var c = new Channel
         {
@@ -52,14 +54,23 @@ internal sealed partial class VrmReader
             : c.Type == 5126 && !c.Normalized || normalized && c.Normalized && c.Type is 5121 or 5123,
             "Invalid accessor component type or normalization");
         c.Step = c.Type switch { 5121 => 1, 5123 => 2, _ => 4 };
-        var view = View(a.GetProperty("bufferView").GetInt32());
         int offset = Int(a, "byteOffset");
         int elementSize = components * c.Step;
+        if (morph && !a.TryGetProperty("bufferView", out _))
+        {
+            Require(offset == 0, "Invalid morph offset");
+            c.Stride = elementSize;
+            c.Data = new byte[checked(c.Count * elementSize)];
+            if (sparse) ApplySparse(c, patch);
+            return c;
+        }
+        var view = View(a.GetProperty("bufferView").GetInt32());
         c.Stride = view.Stride == 0 ? elementSize : view.Stride;
         long span = ((long)c.Count - 1) * c.Stride + elementSize;
         Require(offset >= 0 && c.Stride >= elementSize && (view.Start + (long)offset) % c.Step == 0 &&
             span + offset <= view.Length && span <= 256 * 1024 * 1024, "Accessor outside its buffer view");
         c.Data = Bytes(view.Start + offset, (int)span);
+        if (sparse) ApplySparse(c, patch);
         return c;
     }
 

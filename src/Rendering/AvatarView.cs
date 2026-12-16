@@ -18,6 +18,7 @@ internal sealed class AvatarView : IDisposable
     private readonly Limb leftReach, rightReach;
     private readonly AnimatedHand leftHand, rightHand;
     private readonly SpringPlayer springs;
+    private readonly FacePlayer face;
     private readonly Animator armAnimator;
     private readonly Transform srcHip, dstHip;
     private readonly Transform sourceThigh, avatarThigh;
@@ -42,7 +43,8 @@ internal sealed class AvatarView : IDisposable
         try
         {
             anchor.transform.SetParent(body, false);
-            var (nodes, target) = model.Instantiate(anchor.transform, shell.gameObject.layer);
+            face = new FacePlayer();
+            var (nodes, target) = model.Instantiate(anchor.transform, shell.gameObject.layer, face);
             var bones = source.bones;
             var bind = ReadBindPose(source.sharedMesh, bones.Length);
             var skeleton = new Dictionary<string, (Transform Node, Matrix4x4 Bind)>();
@@ -169,7 +171,7 @@ internal sealed class AvatarView : IDisposable
     public int Layer => source.gameObject.layer;
     public bool Replaces(Renderer part) => replaced.Contains(part.GetInstanceID());
 
-    public void Animate(bool localCamera)
+    public void Animate(bool localCamera, Selections settings)
     {
         // The game controls visibility, including the local view, cutscenes and death.
         bool visible = source.enabled && source.gameObject.activeInHierarchy &&
@@ -193,6 +195,7 @@ internal sealed class AvatarView : IDisposable
         rightHand.Apply();
         foreach (var leg in legs) leg.Solve();
         springs?.Animate(dstHip.position, Time.deltaTime, !hiding);
+        face.Animate(settings);
         if (localCamera && !reported) CheckMovement();
         if (hiding) return;
         // Capture the original flags at the point of suppression, including after a respawn.

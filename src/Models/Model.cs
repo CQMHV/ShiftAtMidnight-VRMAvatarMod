@@ -81,6 +81,7 @@ namespace ShiftAtMidnight.VRMAvatarMod.Models
         public byte[] Counts;
         public Influence[] Weights;
         public Section[] Sections;
+        internal FaceShape[] Shapes = Array.Empty<FaceShape>();
     }
 
     public sealed class Model

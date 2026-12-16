@@ -219,7 +219,10 @@ internal sealed class Wardrobe(Session session) : IDisposable
     private void DrawCamera(Board b)
     {
         var settings = Settings.Camera;
-        b.Label(L("CAMERA", "视角设置"), 32, 105, 210, 40, 21, Cream, TextAnchor.MiddleLeft, true);
+        b.Label(L("Camera & face", "视角与表情"), 32, 105, 210, 40, 21, Cream, TextAnchor.MiddleLeft, true);
+        b.Label(L("Expressions", "表情设置"), 32, 246, 210, 40, 20, Cream, TextAnchor.MiddleLeft, true);
+        b.Button(Settings.AutoBlink ? L("Auto blink   ON", "自动眨眼   开") : L("Auto blink   OFF", "自动眨眼   关"),
+            20, 292, 220, 44, () => { Settings.AutoBlink = !Settings.AutoBlink; Save(); }, Settings.AutoBlink);
         b.Button(L("Back to models", "返回模型选择"), 20, 159, 220, 46, () => { cameraPanel = false; dirty = true; });
         b.Label(L("View mode", "视角模式"), 290, 104, 400, 36, 20, Cream, TextAnchor.MiddleLeft, true);
         void Mode(int i, ViewMode mode, string name) =>
@@ -260,7 +263,7 @@ internal sealed class Wardrobe(Session session) : IDisposable
         }
         b.Label(L("YOUR APPEARANCE", "我的外观"), 24, 94, 211, 32, 14, Muted, TextAnchor.MiddleLeft, true);
         Row(132, L("My model", "我的模型"), Name(Settings.Mine), Target.Mine);
-        b.Button(L("Camera   F5", "视角设置   F5"), 18, 552, 226, 35, () => { cameraPanel = true; dirty = true; });
+        b.Button(L("Camera & face", "视角与表情"), 18, 552, 226, 35, () => { cameraPanel = true; dirty = true; });
         b.Label(L("MISSING MODELS", "缺失模型时显示"), 24, 204, 220, 32, 14, Muted, TextAnchor.MiddleLeft, true);
         Row(241, L("Default fallback", "全局回退"), Name(Settings.Default), Target.Default);
         var players = session.Peers;

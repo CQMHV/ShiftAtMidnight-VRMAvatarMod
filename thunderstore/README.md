@@ -21,7 +21,7 @@ Choose one method. No avatar is included.
 | F5 during a shift | Cycle between first-person, rear and front views |
 | Mouse wheel | Zoom in or out |
 | Hold Alt and move the mouse | Orbit your character |
-| F8 → Camera | Adjust the camera and remember your view |
+| F8 → Camera & face | Adjust the camera, remember your view or toggle auto blink |
 
 ## Playing with friends
 
