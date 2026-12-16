@@ -12,7 +12,7 @@ Use one Windows x64 package across game versions. Unlisted versions can load but
 
 ## Play
 
-1. Choose one installation method. With a mod manager, install the Thunderstore package and launch the modded game once. For manual installation, close the game, make sure BepInEx 6 IL2CPP is installed and extract both folders from the GitHub `win-x64.zip` into the directory containing `ShiftAtMidnight.exe`.
+1. Choose one installation method. With a mod manager, install the Thunderstore package and launch the modded game once. For manual installation, close the game and make sure BepInEx 6 IL2CPP is installed. From either the GitHub Windows ZIP or the Thunderstore ZIP, copy only `BepInEx` and `ShiftAtMidnight-VRMAvatarMod` into the directory containing `ShiftAtMidnight.exe`. Merge matching folders.
 2. In that game directory, put a trusted, self-contained `.vrm` file in `ShiftAtMidnight-VRMAvatarMod/Models/`. All profiles for this installation share the folder. No avatar is included.
 3. Open **F8 → My model**, choose a model and click **Wear this model**. Select **Refresh** after changing files.
 

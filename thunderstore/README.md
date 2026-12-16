@@ -2,13 +2,17 @@
 
 Bring your own **VRM 1.0** character to a shift. View your avatar from the front or behind, adjust the camera and choose what to display when a teammate's model is missing. The mod animates mapped fingers and simulates hair, tails and accessories with embedded SpringBone settings.
 
+## Install on Windows x64
+
+Choose one method. No avatar is included.
+
+- **Mod manager** — Install **VRMAvatarMod** in your Shift At Midnight profile and launch the modded game once to create the model folder.
+- **Manual download** — Close the game and install [BepInEx 6 IL2CPP](https://thunderstore.io/c/shift-at-midnight/p/BepInEx/BepInExPack_IL2CPP/) if needed. Open this mod's ZIP and copy only the `BepInEx` and `ShiftAtMidnight-VRMAvatarMod` folders into the folder containing `ShiftAtMidnight.exe`. Merge matching folders. No mod manager is required.
+
 ## Start playing
 
-1. Install **VRMAvatarMod** in your Shift At Midnight profile. Launch the modded game once to create the model folder.
-2. Open the game directory containing `ShiftAtMidnight.exe`. Put a trusted, self-contained `.vrm` file in **`ShiftAtMidnight-VRMAvatarMod/Models/`** there. All profiles for that game installation share this folder.
-3. Press **F8 → Refresh → My model**, select your avatar and click **Wear this model**. Close the menu with **F8**.
-
-Windows x64 only. Requires BepInEx 6 IL2CPP. No model is included. For a manual install, use the [Windows ZIP on GitHub](https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/releases/latest). Use one installation method per profile.
+1. Open the game directory containing `ShiftAtMidnight.exe`. Put a trusted, self-contained VRM 1.0 `.vrm` file in **`ShiftAtMidnight-VRMAvatarMod/Models/`** there. All profiles for that game installation share this folder.
+2. In game, press **F8 → Refresh → My model**, select your avatar and click **Wear this model**. Close the menu with **F8**.
 
 ## Camera
 

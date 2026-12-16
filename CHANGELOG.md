@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The Thunderstore ZIP now includes the same two installation folders as the GitHub Windows ZIP for manual installation.
+
 ## [1.0.0] - 2026-12-16
 
 ### Changed

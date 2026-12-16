@@ -60,7 +60,8 @@ if (!$version.Contains('-')) {
         'icon.png' = "$root/thunderstore/icon.png"
         'README.md' = "$root/thunderstore/README.md"
         'CHANGELOG.md' = "$root/CHANGELOG.md"
-        'LICENSE' = "$root/LICENSE"
-        "plugins/$dll" = $binary
+        "$plugin/LICENSE" = "$root/LICENSE"
+        "$plugin/$dll" = $binary
+        'ShiftAtMidnight-VRMAvatarMod/Models/' = $null
     }
 }

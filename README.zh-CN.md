@@ -14,7 +14,7 @@
 
 ## 安装和选模
 
-1. 选择一种安装方式。使用模组管理器时，安装 Thunderstore 包并以模组模式启动一次游戏。手动安装时，确认 BepInEx 6 IL2CPP 可以正常工作，关闭游戏，把 GitHub 游玩包中的两个文件夹解压到 `ShiftAtMidnight.exe` 所在目录。
+1. 选择一种安装方式。使用模组管理器时，安装 Thunderstore 包并以模组模式启动一次游戏。手动安装时，先关闭游戏，确认已安装 BepInEx 6 IL2CPP。从 GitHub 的 Windows 游玩包或 Thunderstore 压缩包中，只复制 `BepInEx` 和 `ShiftAtMidnight-VRMAvatarMod` 两个文件夹到 `ShiftAtMidnight.exe` 所在目录，遇到同名文件夹时选择合并。
 2. 在游戏目录下打开 `ShiftAtMidnight-VRMAvatarMod/Models/`，放入自带贴图的 VRM 1.0 文件。同一份游戏的不同配置档共用这个目录。游玩包不含模型。
 3. 进入游戏后按 **F8 → 我的模型 → 选中模型 → 使用这个模型**。更换文件后点“重新扫描”。
 

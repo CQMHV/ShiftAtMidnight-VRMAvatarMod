@@ -36,10 +36,12 @@ $name = 'ShiftAtMidnight-VRMAvatarMod'
 $plugin = "BepInEx/plugins/$name"
 $license = Join-Path $PSScriptRoot 'LICENSE'
 $packages = [ordered]@{}
-$packages.GitHub = Write-ModArchive (Join-Path $OutputDirectory "$name-$Version-win-x64.zip") ([ordered]@{
+$install = [ordered]@{
     "$plugin/ShiftAtMidnight.VRMAvatarMod.dll" = $Dll
     "$plugin/LICENSE" = $license
     "$name/Models/" = $null
+}
+$packages.GitHub = Write-ModArchive (Join-Path $OutputDirectory "$name-$Version-win-x64.zip") ($install + [ordered]@{
     'README.txt' = Join-Path $PSScriptRoot 'docs/Play.txt'
 })
 
@@ -52,13 +54,11 @@ if (!$Version.Contains('-')) {
         description = 'Wear your own VRM 1.0 avatar in Shift At Midnight. Switch to third person, see matching teammate models and enjoy automatic hand poses and SpringBone motion.'
         dependencies = @('BepInEx-BepInExPack_IL2CPP-6.0.788')
     } | ConvertTo-Json
-    $packages.Thunderstore = Write-ModArchive (Join-Path $OutputDirectory "CQMHV-VRMAvatarMod-$Version.zip") ([ordered]@{
+    $packages.Thunderstore = Write-ModArchive (Join-Path $OutputDirectory "CQMHV-VRMAvatarMod-$Version.zip") ($install + [ordered]@{
         'manifest.json' = [Text.Encoding]::UTF8.GetBytes($manifest)
         'icon.png' = Join-Path $PSScriptRoot 'thunderstore/icon.png'
         'README.md' = Join-Path $PSScriptRoot 'thunderstore/README.md'
         'CHANGELOG.md' = Join-Path $PSScriptRoot 'CHANGELOG.md'
-        'LICENSE' = $license
-        'plugins/ShiftAtMidnight.VRMAvatarMod.dll' = $Dll
     })
 }
 return $packages
