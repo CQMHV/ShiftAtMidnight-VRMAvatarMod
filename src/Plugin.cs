@@ -32,6 +32,7 @@ public sealed class Plugin : BasePlugin
         Text.RegisterJson(Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location), "VRMAvatarMod.Localization.json"));
         LocalizationApi.LanguageChanged += OnLanguageChanged;
         driver = AddComponent<Driver>();
+        RatDrops.Install();
         Log.LogInfo($"{ModInfo.Title} ready. F5 cycles views. F8 opens the wardrobe.");
     }
 
@@ -42,6 +43,7 @@ public sealed class Plugin : BasePlugin
     public override bool Unload()
     {
         LocalizationApi.LanguageChanged -= OnLanguageChanged;
+        RatDrops.Uninstall();
         if (driver) UnityEngine.Object.Destroy(driver);
         return true;
     }

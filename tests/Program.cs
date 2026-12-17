@@ -76,14 +76,75 @@ try
     Require(prefs.Rat == "" && prefs.Cockroach == "", "creatures default to original");
     prefs.Rat = "invalid id";
     Reject(() => prefs.Save(settings), "invalid rat model ID");
+    Require(prefs.RatDeath == Creature.FollowLiving, "rat remains follow by default");
+    prefs.RatDeath = modelId;
     prefs.Rat = other;
+    Require(prefs.RoachDeath == Creature.FollowLiving && RoachPrint.Model(prefs.RoachDeath, modelId) == modelId,
+        "roach death follows living model");
+    prefs.RoachDeath = "bad id";
+    Reject(() => prefs.Save(settings), "invalid roach print ID");
+    prefs.RoachDeath = other;
     prefs.Cockroach = modelId;
     prefs.Save(settings);
     Require(prefs.AutoBlink && prefs.LipSync, "expressions enabled by default");
     prefs.AutoBlink = prefs.LipSync = false;
     prefs.Save(settings);
     var loaded = Selections.Load(settings);
-    Require(loaded.Rat == other && loaded.Cockroach == modelId, "independent creature preferences");
+    Require(loaded.RoachDeath == other && RoachPrint.Model(loaded.RoachDeath, modelId) == other &&
+        RoachPrint.Model("", modelId) == "", "independent roach print choice");
+    var printSides = Enumerable.Range(1, 30000).Select(i => RoachPrint.Side((uint)i)).ToArray();
+    int frontCount = printSides.Count(side => side == PrintSide.Front);
+    Require(Math.Abs(frontCount - 10000) < 300 && printSides.Count(side => side == PrintSide.Back) == 30000 - frontCount,
+        "one third front and two thirds back");
+    Require(printSides.SequenceEqual(Enumerable.Range(1, 30000).Reverse()
+        .Select(i => RoachPrint.Side((uint)i)).Reverse()), "same side across clients and scan order");
+    Require(RoachPrint.IsSpill("InsectBloodSpill") && RoachPrint.IsSpill("InsectBloodSpill(Clone)") &&
+        !RoachPrint.IsSpill("BloodSpill") && !RoachPrint.IsSpill("VomitSpill(Clone)") &&
+        !RoachPrint.IsSpill("TemporaryInsectBloodSpill"), "only insect decals");
+    {
+        byte[] dark = { 0,0,0,255, 0,0,0,255, 255,255,255,255, 100,50,0,255 };
+        byte[] light = { 255,255,255,255, 0,0,0,255, 255,255,255,255, 227,177,127,255 };
+        Require(RoachPrint.Cutout(dark, light) == 3 && dark[3] == 0 && dark[7] == 255 && dark[11] == 255 &&
+            dark[15] == 128 && dark[12] == 199, "transparent print preserves opaque black, white and translucent edges");
+        Reject(() => RoachPrint.Cutout(dark, new byte[2]), "mismatched print buffers");
+        var padded = new byte[8 * 8 * 4];
+        Reject(() => RoachPrint.Coverage(padded, 8), "empty print");
+        padded[(1 * 8 + 2) * 4 + 3] = padded[(6 * 8 + 5) * 4 + 3] = 255;
+        var coverage = RoachPrint.Coverage(padded, 8);
+        Require(coverage == (.5f, .75f), "exclude transparent margins");
+        foreach (float rigScale in new[] { .05f, .1f, .2f })
+        {
+            // A 1.4 m mesh at 1:20 must still cover 7 cm at the minimum setting.
+            float live = 1.4f * rigScale;
+            foreach (float parent in new[] { .25f, 1f, 3.5f })
+            {
+                float projected = RoachPrint.ProjectorLength(live, coverage.Length, parent, 1);
+                Require(Math.Abs(projected * coverage.Length * parent - live) < .000001f,
+                    "miniature roach retains world length at minimum size");
+            }
+        }
+        Require(!RoachPrint.TryMultiplier(0, 1, 3.5f, out _) &&
+            !RoachPrint.TryMultiplier(float.NaN, 1, 3.5f, out _) &&
+            !RoachPrint.TryMultiplier(.9f, 1, 1, out _), "wait for a valid native spill roll");
+        Require(RoachPrint.TryMultiplier(1.8f, 2, 4, out float alternate) &&
+            Math.Abs(alternate - 2) < .00001f, "honor native spill range");
+        float previousFactor = 0;
+        for (int sample = 0; sample <= 100; sample++)
+        {
+            float roll = 1f + sample * .025f;
+            float target = roll * .6f;
+            Require(RoachPrint.TryMultiplier(target, 1, 3.5f, out float factor) &&
+                Math.Abs(factor - (1 + sample * .02f)) < .00001f && factor > previousFactor,
+                "native target maps monotonically through the full print range");
+            previousFactor = factor;
+            float width = RoachPrint.ProjectorLength(.12f, coverage.Width, .35f, factor) * coverage.Width * .35f;
+            float length = RoachPrint.ProjectorLength(.27f, coverage.Length, -3.5f, factor) * coverage.Length * 3.5f;
+            float area = width * length / (.12f * .27f);
+            Require(Math.Abs(width / .12f - factor) < .00001f && Math.Abs(length / .27f - factor) < .00001f &&
+                area >= .99999f && area <= 9.00001f, "world-space print area and aspect");
+        }
+    }
+    Require(loaded.RatDeath == modelId && loaded.Rat == other && loaded.Cockroach == modelId, "independent creature preferences");
     foreach (var (node, parent, root, expected) in new[]
     {
         ("Rat_prefab", "GFXHolder", "Rat", CreatureForm.GroundRat),
@@ -279,6 +340,9 @@ try
         b.Tick(bob, bobChoice, bFiles.Contains, now);
         a.Tick(alice, aliceChoice, aFiles.Contains, now);
     }
+    Require(Creature.IsRat("Rat(Clone)") && Creature.IsRat("ThrownRat") &&
+        !Creature.IsRat("BrowsingPerson 7") && !Creature.IsRat("Cockroach") &&
+        Creature.IsRemains("FleshHead(Clone)") && !Creature.IsRemains("FleshTorso"), "rat spawn sources");
     {
         foreach (string suffix in new[] { "", "(Clone)" })
         {
@@ -310,6 +374,53 @@ try
         pending.Reset();
         Require(!pending.Pending && pending.Error == null && secondCreature.Error == "bounds" &&
             pending.Retry(5, "axes") && pending.Pending, "isolated recovery");
+    }
+    {
+        float height = Creature.Height(CreatureForm.GroundRat, .8f, .25f, .3f);
+        Require(height == .42f && Creature.Height(CreatureForm.Thrown, .8f, .25f, .3f) == height,
+            "ground and thrown rat height");
+        var sizes = new Dictionary<uint, float>();
+        string packet = RatRemains.Encode(Enumerable.Range(1, 140).Select(i => new RatRemains((uint)i, height)));
+        RatRemains.Decode(packet, sizes);
+        Require(packet.Length + 97 <= 1600 && sizes.Count == 128 && sizes[140] == height && !sizes.ContainsKey(12),
+            "full remains packet preserves live scale");
+        sizes.Clear();
+        RatRemains.Decode("invalid", sizes);
+        RatRemains.Decode(RatRemains.Encode(new RatRemains[] { new(1, float.NaN), new(2, 1), new(3, 0) }), sizes);
+        Require(sizes.Count == 0, "reject invalid corpse heights");
+        var owner = new FakeRoom();
+        owner.Values[2] = "";
+        var guest = new FakeRoom { Self = 2, Values = owner.Values, Remains = owner.Remains, Prints = owner.Prints };
+        var source = new Sync();
+        var viewer = new Sync();
+        var hostPrefs = new Selections();
+        var personal = new Selections { RatDeath = "local.guest", RoachDeath = "local.guest" };
+        void CheckDrop(int now, string field, string expected)
+        {
+            hostPrefs.RatDeath = field;
+            hostPrefs.RoachDeath = field;
+            source.Tick(owner, hostPrefs, aFiles.Contains, now, remains: new RatRemains[] { new(25, .42f), new(0, .3f), new(25, .42f), new(30, .231f) });
+            viewer.Tick(guest, personal, bFiles.Contains, now);
+            Require(viewer.DeathChoice(personal, bFiles.Contains, true) == expected, "host roach print: " + field);
+            Require(viewer.HostRemains.Count == 2 && viewer.HostRemains[25] == .42f && viewer.HostRemains[30] == .231f &&
+                viewer.DeathChoice(personal, bFiles.Contains) == expected, "host rat remains: " + field);
+        }
+        CheckDrop(0, Creature.FollowLiving, Creature.FollowLiving);
+        CheckDrop(1, "", "");
+        CheckDrop(2, "studio.day", "local.guest");
+        CheckDrop(3, "studio.night", "studio.night");
+        viewer.ToggleIgnoreHost();
+        CheckDrop(4, "studio.night", "local.guest");
+        source.Tick(owner, hostPrefs, aFiles.Contains, 5);
+        viewer.Tick(guest, personal, bFiles.Contains, 5);
+        Require(viewer.HostRemains.Count == 0, "despawned rat remains removed");
+        hostPrefs.Share = false;
+        source.Tick(owner, hostPrefs, aFiles.Contains, 6, remains: new RatRemains[] { new(10, .42f) });
+        viewer.Tick(guest, personal, bFiles.Contains, 6);
+        Require(viewer.HostRoachDeath == null, "private roach choice");
+        Require(viewer.HostDeath == null && !viewer.HostRemains.Any(), "private settings and drops");
+        viewer.Leave();
+        Require(!viewer.IgnoreHost && !viewer.HostRemains.Any(), "rat remains reset on leave");
     }
     aliceChoice.Rat = "studio.night";
     bobChoice.Cockroach = "local.guest";
@@ -739,15 +850,21 @@ internal sealed class FakeRoom : IRoom
     public IReadOnlyList<ulong> Members => Values.Keys.ToArray();
     public Dictionary<ulong, string> Pets { get; init; } = new();
     public Dictionary<ulong, string> Creatures { get; init; } = new();
+    public Dictionary<ulong, string> Prints { get; init; } = new();
+    public Dictionary<ulong, string> Remains { get; init; } = new();
     public string Read(ulong member, string key) => key switch
     {
+        ModInfo.RoachDeathKey => Prints.GetValueOrDefault(member),
+        ModInfo.RemainsKey => Remains.GetValueOrDefault(member),
         ModInfo.CreatureKey => Creatures.GetValueOrDefault(member),
         ModInfo.PetKey => Pets.GetValueOrDefault(member),
         _ => Values[member]
     };
     public void Write(string key, string value)
     {
-        if (key == ModInfo.CreatureKey) Creatures[Self] = value;
+        if (key == ModInfo.RoachDeathKey) Prints[Self] = value;
+        else if (key == ModInfo.RemainsKey) Remains[Self] = value;
+        else if (key == ModInfo.CreatureKey) Creatures[Self] = value;
         else if (key == ModInfo.PetKey) Pets[Self] = value;
         else { Writes.Add(value); Values[Self] = value; }
     }

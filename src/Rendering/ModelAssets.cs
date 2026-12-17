@@ -15,6 +15,20 @@ internal sealed class ModelAssets : IDisposable
     private readonly List<(int Node, int[] Bones, Mesh Mesh, Material[] Materials, FaceBinding[] Face)> groups = new();
     public readonly Part[] Parts;
     public readonly SpringRig Springs;
+    private readonly Dictionary<PrintSide, (Material Material, Vector2 Coverage)> prints = new();
+    public Vector2 LiveFootprint { get; set; }
+
+    public (Material Material, Vector2 Coverage) RoachMaterial(Material original, PrintSide side)
+    {
+        if (prints.TryGetValue(side, out var cached)) return cached;
+        prints[side] = default;
+        var texture = Own(RoachCapture.Capture(this, side, out var coverage));
+        var material = Own(new Material(original));
+        material.SetTexture("Base_Map", texture);
+        prints[side] = (material, coverage);
+        Plugin.Logger.LogInfo($"Created VRM cockroach decal: {side}");
+        return prints[side];
+    }
 
     public ModelAssets(Model data)
     {

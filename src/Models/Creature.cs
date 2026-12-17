@@ -5,6 +5,7 @@ internal enum CreatureForm { GroundRat, Cockroach, FirstPerson, ThirdPerson, Thr
 
 internal static class Creature
 {
+    public const string FollowLiving = "~";
 
     public static CreatureForm? SpawnedForm(string name) => name switch
     {

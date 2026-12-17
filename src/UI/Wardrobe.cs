@@ -9,7 +9,8 @@ namespace ShiftAtMidnight.VRMAvatarMod.UI;
 internal sealed class Wardrobe(Session session) : IDisposable
 {
     private enum Target { Mine, Default, Peer, Creatures }
-    private bool editingRoach;
+    private bool editingRoach, editingDeath;
+    private bool DeathTab => target == Target.Creatures && editingDeath;
     private (bool Following, string Choice) creaturePreview;
     private bool editingPet;
     private string GlobalChoice => editingPet ? Settings.DefaultPet : Settings.Default;
@@ -38,6 +39,8 @@ internal sealed class Wardrobe(Session session) : IDisposable
     private string ActiveChoice => target switch
     {
         Target.Mine => editingPet ? Settings.Pet : Settings.Mine,
+        Target.Creatures when editingRoach && editingDeath => session.Sync.FollowingHost ? session.DisplayedRoachDeath : Settings.RoachDeath,
+        Target.Creatures when editingDeath => session.Sync.FollowingHost ? session.DisplayedDeath : Settings.RatDeath,
         Target.Creatures when session.Sync.FollowingHost =>
             editingRoach ? session.DisplayedCreatures.Cockroach : session.DisplayedCreatures.Rat,
         Target.Creatures => editingRoach ? Settings.Cockroach : Settings.Rat,
@@ -92,6 +95,8 @@ internal sealed class Wardrobe(Session session) : IDisposable
             layout.Add(session.Sync.Guest);
             layout.Add(session.Sync.IgnoreHost);
             layout.Add(session.Sync.HostCreatures);
+            layout.Add(session.Sync.HostDeath);
+            layout.Add(session.Sync.HostRoachDeath);
             layout.Add(session.LobbyDisabled);
             layout.Add(session.PlayersDisabled);
             layout.Add(session.Unresolved);
@@ -187,6 +192,7 @@ internal sealed class Wardrobe(Session session) : IDisposable
     {
         var choices = new List<string>();
         if (target == Target.Peer) choices.Add(null);
+        if (DeathTab) choices.Add(Creature.FollowLiving);
         choices.Add("");
         choices.AddRange(session.Library.Models.Select(m => m.ModelId));
         return choices;
@@ -207,7 +213,9 @@ internal sealed class Wardrobe(Session session) : IDisposable
         else if (target == Target.Creatures)
         {
             if (session.Sync.FollowingHost) return;
-            if (editingRoach) Settings.Cockroach = selected;
+            if (editingDeath && editingRoach) Settings.RoachDeath = selected;
+            else if (editingDeath) Settings.RatDeath = selected;
+            else if (editingRoach) Settings.Cockroach = selected;
             else Settings.Rat = selected;
         }
         else if (selected == null) Overrides.Remove(peer);
@@ -219,6 +227,7 @@ internal sealed class Wardrobe(Session session) : IDisposable
 
     private string Name(string modelId)
     {
+        if (modelId == Creature.FollowLiving) return editingRoach ? L("keepRoach") : L("keepRat");
         if (modelId == null) return L("default");
         if (modelId == "") return L("original");
         return session.Library.Find(modelId)?.Info.Name ?? L("missing") + modelId;
@@ -278,7 +287,7 @@ internal sealed class Wardrobe(Session session) : IDisposable
         // A long ID can be truncated in a list row. Keep the entire key readable here.
         string inspected = target == Target.Peer ? Announcement :
             target == Target.Creatures && session.Sync.FollowingHost ? ActiveChoice : selected;
-        bool fullId = !error && inspected is { Length: > 0 };
+        bool fullId = !error && inspected is { Length: > 0 } && inspected != Creature.FollowLiving;
         b.Label(footer, 25, fullId ? 598 : 605, 875, fullId ? 24 : 34, 15, error ? Red : Muted);
         if (fullId)
             b.Label((target == Target.Peer ? L("peerId") : L("modelId")) +
@@ -367,22 +376,31 @@ internal sealed class Wardrobe(Session session) : IDisposable
         page = Math.Clamp(page, 0, pages - 1);
         if (!list.Contains(selected)) selected = "";
         bool creatures = target == Target.Creatures;
-        bool second = creatures ? editingRoach : editingPet;
-        void Tab(bool right)
+        void Tab(bool right, bool death = false)
         {
-            if (creatures) editingRoach = right;
+            if (creatures) { editingRoach = right; editingDeath = death; }
             else editingPet = right;
             Focus(target, peer);
         }
-        b.Button(creatures ? L("rat") : L("player"), 283, 94, 206, 38, () => Tab(false), !second);
-        b.Button(creatures ? L("roach") : L("pet"), 498, 94, 206, 38, () => Tab(true), second);
+        if (creatures)
+        {
+            b.Button(L("rat"), 283, 94, 78, 38, () => Tab(false), !editingRoach && !editingDeath);
+            b.Button(L("ratDeath"), 365, 94, 101, 38, () => Tab(false, true), !editingRoach && editingDeath);
+            b.Button(L("roach"), 470, 94, 102, 38, () => Tab(true), editingRoach && !editingDeath);
+            b.Button(L("roachDeath"), 576, 94, 128, 38, () => Tab(true, true), editingRoach && editingDeath);
+        }
+        else
+        {
+            b.Button(L("player"), 283, 94, 206, 38, () => Tab(false), !editingPet);
+            b.Button(L("pet"), 498, 94, 206, 38, () => Tab(true), editingPet);
+        }
         string subtitle = target == Target.Peer ? CurrentPeer.Label + "   /   " + Name(Announcement) :
             L("current") + Name(ActiveChoice);
         if (creatures && session.Sync.Guest)
         {
             if (session.Sync.FollowingHost)
             {
-                var host = editingRoach ? session.Sync.HostCreatures.Cockroach : session.Sync.HostCreatures.Rat;
+                var host = editingDeath ? (editingRoach ? session.Sync.HostRoachDeath : session.Sync.HostDeath) : editingRoach ? session.Sync.HostCreatures.Cockroach : session.Sync.HostCreatures.Rat;
                 subtitle = (host == ActiveChoice ? L("host") : L("fallbackPrefix")) + Name(ActiveChoice);
             }
             b.Label(subtitle, 286, 134, 220, 34, 15, Muted);
@@ -404,7 +422,7 @@ internal sealed class Wardrobe(Session session) : IDisposable
             if (chosen) b.Box(283, y, 4, 64, Gold);
             b.Portrait(item, 295, y + 8, 48, key == null ? "=" : item == null ? "G" : "#");
             b.Label(Name(key), 357, y + 5, 240, 29, 18, Cream, TextAnchor.MiddleLeft, true);
-            b.Label(item == null ? (key == null ? Name(GlobalChoice) : "Shift At Midnight") :
+            b.Label(key == Creature.FollowLiving ? Name(editingRoach ? session.DisplayedCreatures.Cockroach : session.DisplayedCreatures.Rat) : item == null ? (key == null ? Name(GlobalChoice) : "Shift At Midnight") :
                 key, 357, y + 33, 248, 24, 14, Muted);
             if (key == ActiveChoice) b.Label(L("active"), 606, y + 14, 84, 36, 14, Mint, TextAnchor.MiddleRight, true);
         }
@@ -425,7 +443,7 @@ internal sealed class Wardrobe(Session session) : IDisposable
         var item = session.Library.Find(selected);
         b.Portrait(item, 780, 101, 280, selected == null ? "=" : item == null ? "G" : "#");
         b.Label(Name(selected), 754, 389, 332, 37, 22, Cream, TextAnchor.MiddleLeft, true);
-        string byline = item == null ? selected == null ? Name(GlobalChoice) : "Shift At Midnight" :
+        string byline = selected == Creature.FollowLiving ? Name(editingRoach ? session.DisplayedCreatures.Cockroach : session.DisplayedCreatures.Rat) : item == null ? selected == null ? Name(GlobalChoice) : "Shift At Midnight" :
             string.Join("   /   ", new[] { item.Info.Author, item.Info.Version }.Where(x => x.Length > 0));
         b.Label(byline, 754, 424, 330, 27, 15, Mint);
         if (item != null)
@@ -434,7 +452,7 @@ internal sealed class Wardrobe(Session session) : IDisposable
                 754, 450, 330, 26, 15, Muted);
             b.Label(item.Info.Description, 754, 479, 330, 46, 15, Muted, TextAnchor.UpperLeft, false, true);
         }
-        else b.Label(selected == null ? L("peerHint") :
+        else b.Label(selected == Creature.FollowLiving ? (editingRoach ? L("keepRoachHint") : L("keepRatHint")) : selected == null ? L("peerHint") :
             L("originalHint"), 754, 459, 325, 63, 16, Muted, TextAnchor.UpperLeft, false, true);
         if (target == Target.Creatures && session.Sync.FollowingHost)
         {

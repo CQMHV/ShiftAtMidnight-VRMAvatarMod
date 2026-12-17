@@ -1,8 +1,43 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using System.Globalization;
+using System.Buffers.Binary;
 using ShiftAtMidnight.VRMAvatarMod.Models;
 
 namespace ShiftAtMidnight.VRMAvatarMod.Networking;
+
+// Fixed-size records keep 128 network IDs and exact world heights within the lobby field.
+public readonly record struct RatRemains(uint Id, float Height)
+{
+    private const int Limit = 128;
+    private const int Bytes = 8;
+    private bool Valid => Id != 0 && Height is >= Creature.MinRatHeight and <= Creature.MaxRatHeight;
+
+    internal static string Encode(IEnumerable<RatRemains> items)
+    {
+        if (items == null) return "";
+        Span<byte> data = stackalloc byte[Limit * Bytes];
+        int count = 0;
+        foreach (var item in items.Where(x => x.Valid).DistinctBy(x => x.Id).OrderByDescending(x => x.Id).Take(Limit))
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(data[count..], item.Id);
+            BinaryPrimitives.WriteSingleLittleEndian(data[(count + 4)..], item.Height);
+            count += Bytes;
+        }
+        return Convert.ToBase64String(data[..count]);
+    }
+
+    internal static void Decode(ReadOnlySpan<char> text, Dictionary<uint, float> result)
+    {
+        Span<byte> data = stackalloc byte[Limit * Bytes];
+        if (!Convert.TryFromBase64Chars(text, data, out int length) || length % Bytes != 0) return;
+        for (int i = 0; i < length; i += Bytes)
+        {
+            var item = new RatRemains(BinaryPrimitives.ReadUInt32LittleEndian(data[i..]),
+                BinaryPrimitives.ReadSingleLittleEndian(data[(i + 4)..]));
+            if (item.Valid) result.TryAdd(item.Id, item.Height);
+        }
+    }
+}
 
 public static class Identity
 {
@@ -67,6 +102,45 @@ public sealed class Sync
         if (!FollowingHost) return personal;
         string Resolve(string host, string mine) => host == "" || (host != null && available(host)) ? host : mine;
         return new(Resolve(HostCreatures.Rat, personal.Rat), Resolve(HostCreatures.Cockroach, personal.Cockroach));
+    }
+
+    internal string HostDeath { get; private set; }
+    internal string HostRoachDeath { get; private set; }
+    internal readonly Dictionary<uint, float> HostRemains = new();
+    internal string DeathChoice(Selections prefs, Func<string, bool> available, bool roach = false)
+    {
+        bool Valid(string id) => id is Creature.FollowLiving or "" || (ModelChecks.IsModelId(id) && available(id));
+        string host = roach ? HostRoachDeath : HostDeath;
+        string localChoice = roach ? prefs.RoachDeath : prefs.RatDeath;
+        if (FollowingHost && Valid(host)) return host;
+        return Valid(localChoice) ? localChoice : "";
+    }
+
+    private void SyncRemains(IRoom room, ulong host, Selections prefs, Func<string, bool> available,
+        double now, IEnumerable<RatRemains> remains)
+    {
+        HostDeath = null;
+        HostRemains.Clear();
+        if (Guest && host != 0 && room.Members.Contains(host))
+        {
+            var message = room.Read(host, ModInfo.RemainsKey);
+            int split = message?.IndexOf(':') ?? -1;
+            if (split is >= 0 and <= 96 && message.Length <= 1600)
+            {
+                var field = message[..split];
+                HostDeath = field == Identity.Original ? "" :
+                    field == Creature.FollowLiving || ModelChecks.IsModelId(field) ? field : null;
+                RatRemains.Decode(message.AsSpan(split + 1), HostRemains);
+            }
+        }
+        string data = Identity.Original;
+        if (!Guest && prefs.Share)
+        {
+            string field = prefs.RatDeath == "" ? Identity.Original :
+                prefs.RatDeath == Creature.FollowLiving || available(prefs.RatDeath) ? prefs.RatDeath : "";
+            data = field + ":" + RatRemains.Encode(remains);
+        }
+        Publish(room, ModInfo.RemainsKey, data, now);
     }
 
     private readonly Dictionary<uint, ulong> petOwners = new();
@@ -139,6 +213,9 @@ public sealed class Sync
         lobby = local = 0;
         Guest = IgnoreHost = false;
         HostCreatures = default;
+        HostRoachDeath = null;
+        HostDeath = null;
+        HostRemains.Clear();
         published.Clear();
         petIds.Clear();
         petOwners.Clear();
@@ -148,7 +225,7 @@ public sealed class Sync
         membersBySlot.Clear();
     }
 
-    public void Tick(IRoom room, Selections prefs, Func<string, bool> available, double now, uint petId = 0)
+    public void Tick(IRoom room, Selections prefs, Func<string, bool> available, double now, uint petId = 0, IEnumerable<RatRemains> remains = null)
     {
         if (room == null || room.Lobby == 0 || room.Self == 0 || !room.Members.Contains(room.Self))
         {
@@ -210,6 +287,15 @@ public sealed class Sync
         Publish(room, ModInfo.CreatureKey, !Guest && prefs.Share
             ? CreatureChoices.Encode(prefs, available) : Identity.Original, now);
 
+        SyncRemains(room, host, prefs, available, now, remains);
+        string death = Guest && host != 0 && room.Members.Contains(host)
+            ? room.Read(host, ModInfo.RoachDeathKey) : null;
+        HostRoachDeath = death == "original" ? "" :
+            death == Creature.FollowLiving || ModelChecks.IsModelId(death) ? death : null;
+        Publish(room, ModInfo.RoachDeathKey, !Guest && prefs.Share
+            ? prefs.RoachDeath == "" ? "original" :
+                prefs.RoachDeath == Creature.FollowLiving || available(prefs.RoachDeath) ? prefs.RoachDeath : ""
+            : "", now);
         var wanted = prefs.Share && ownSlot >= 0
             ? ownSlot.ToString(CultureInfo.InvariantCulture) + ":" + Identity.Encode(prefs, available)
             : Identity.Original;

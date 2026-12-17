@@ -37,7 +37,13 @@ internal sealed class Session : IDisposable
     private readonly Dictionary<int, AvatarView> views = new();
     private readonly Dictionary<int, PetView> pets = new();
     private readonly Dictionary<int, CreatureView> creatures = new();
+    private readonly Dictionary<uint, RatBodyView> bodies = new();
+    internal string DisplayedDeath { get; private set; } = Creature.FollowLiving;
     private double nextCreatures;
+    private string bodyModel = "";
+    private string roachPrintModel = "";
+    private readonly RoachSpills spills = new();
+    internal string DisplayedRoachDeath { get; private set; } = Creature.FollowLiving;
     private CreatureChoices choices = CreatureChoices.Original;
     internal CreatureChoices DisplayedCreatures => choices;
     private readonly FeatureGuard petGuard = new();
@@ -102,6 +108,8 @@ internal sealed class Session : IDisposable
 
     public void Update()
     {
+        try { spills.BeforeGrowth(); }
+        catch (Exception error) { Report("Cockroach decal growth", error); }
         try { wardrobe?.Update(); }
         catch (Exception e)
         {
@@ -131,13 +139,14 @@ internal sealed class Session : IDisposable
 
     private void RefreshBindings()
     {
-        if (Now >= next || reading.Values.Any(x => x.IsCompleted))
+        if (RatDrops.Changed || Now >= next || reading.Values.Any(x => x.IsCompleted))
         {
             next = Now + 0.65;
             livePets.Clear();
             includeStowed = true;
             localPetId = 0;
             petGuard.Run(DiscoverPets, PetFailed);
+            RatDrops.Prune();
             lobby.Run(UpdateLobby, LobbyFailed);
             players.Run(Reconcile, PlayersFailed);
         }
@@ -152,7 +161,7 @@ internal sealed class Session : IDisposable
     private bool Available(string modelId) => Library.Has(modelId) && !Failed.Contains(modelId);
 
     // Keep Steam-specific references outside player discovery and its caller.
-    private void UpdateLobby() => Sync.Tick(SteamRoom.Current(), Prefs, Available, Now, localPetId);
+    private void UpdateLobby() => Sync.Tick(SteamRoom.Current(), Prefs, Available, Now, localPetId, RatDrops.Remains);
 
     private void LobbyFailed(Exception error)
     {
@@ -174,8 +183,10 @@ internal sealed class Session : IDisposable
             Plugin.Logger.LogWarning($"Reloading invalidated VRM assets for {id}");
             foreach (var key in views.Keys.Where(k => views[k].ModelId == id).ToArray()) Remove(key);
             foreach (var key in pets.Keys.Where(k => pets[k].ModelId == id).ToArray()) RemovePet(key);
+            foreach (var key in bodies.Keys.Where(k => bodies[k].ModelId == id).ToArray()) RemoveBody(key);
             foreach (var key in creatures.Keys.Where(k => creatures[k].ModelId == id).ToArray()) RemoveCreature(key);
             foreach (var key in bindingErrors.Keys.Where(k => bindingErrors[k] == id).ToArray()) bindingErrors.Remove(key);
+            if (id == roachPrintModel || id == choices.Cockroach) spills.Clear();
             assets[id].Dispose();
             assets.Remove(id);
         }
@@ -253,10 +264,14 @@ internal sealed class Session : IDisposable
         petGuard.Run(() => ReconcilePets(needed), PetFailed);
         // Keep selected assets ready across pickup, throw and respawn transitions.
         var current = Sync.Creatures(Prefs, Available);
+        DisplayedDeath = Sync.DeathChoice(Prefs, Available);
+        DisplayedRoachDeath = Sync.DeathChoice(Prefs, Available, true);
+        string printId = RoachPrint.Model(DisplayedRoachDeath, current.Cockroach);
+        string bodyId = DisplayedDeath == Creature.FollowLiving ? current.Rat : DisplayedDeath;
         // Only preload in a playable scene, never while waiting in the title menu.
         bool inScene = live.Count > 0 || livePets.Count > 0;
         if (inScene)
-            foreach (var id in new[] { current.Rat, current.Cockroach })
+            foreach (var id in new[] { current.Rat, current.Cockroach, bodyId, printId })
                 if (Available(id) && needed.Add(id)) Acquire(id);
         // Pin resources still on screen until the replacement has finished loading.
         foreach (var view in views.Values) needed.Add(view.ModelId);
@@ -277,6 +292,16 @@ internal sealed class Session : IDisposable
             nextCreatures = 0;
         }
         choices = ready;
+        bodyModel = Visible(bodyModel, bodyId);
+        roachPrintModel = Visible(roachPrintModel, printId);
+        try { spills.Update(inScene ? assets.GetValueOrDefault(roachPrintModel) : null, assets.GetValueOrDefault(choices.Cockroach)); }
+        catch (Exception error) { Report("Cockroach decal", error); }
+        try { ReconcileBodies(bodyModel); }
+        catch (Exception error)
+        {
+            foreach (uint key in bodies.Keys.ToArray()) RemoveBody(key);
+            Report("Rat remains", error);
+        }
         foreach (int key in creatures.Keys.Where(k => !needed.Contains(creatures[k].ModelId)).ToArray())
             RemoveCreature(key);
         foreach (var modelId in assets.Keys.Where(k => !needed.Contains(k)).ToArray())
@@ -375,6 +400,55 @@ internal sealed class Session : IDisposable
     internal bool ReplacesCreature(Renderer renderer) =>
         creatures.TryGetValue(renderer.GetInstanceID(), out var view) && view.Replacing;
 
+    internal static float RatHeight(GameObject root)
+    {
+        if (!root || !Creature.IsRat(root.name)) return 0;
+        var child = root.transform.Find("GFXHolder/Rat_prefab/rat_exp15");
+        var skin = child ? child.GetComponent<SkinnedMeshRenderer>() : null;
+        if (!skin) return 0;
+        if (spawnSession != null && spawnSession.creatures.TryGetValue(skin.GetInstanceID(), out var view) &&
+            view.Height > 0) return view.Height;
+        // A host can select the original live rat and a custom death model.
+        var size = skin.bounds.size;
+        return Creature.Height(CreatureForm.GroundRat, size.x, size.y, size.z);
+    }
+
+    private void ReconcileBodies(string wanted)
+    {
+        var keep = new HashSet<uint>();
+        if (assets.TryGetValue(wanted, out var model) && (RatDrops.Remains.Any() || Sync.HostRemains.Count > 0))
+        {
+            foreach (var obj in Object.FindObjectsByType(Il2CppType.Of<Trash>(), FindObjectsSortMode.None))
+            {
+                var trash = obj.Cast<Trash>();
+                if (!trash || !Creature.IsRemains(trash.gameObject.name)) continue;
+                var item = trash.Object;
+                if (!item || !item.IsValid) continue;
+                uint id = item.Id.Raw;
+                if (!RatDrops.TryHeight(item, out float height) &&
+                    !(Sync.Guest && Sync.HostRemains.TryGetValue(id, out height))) continue;
+                if (bodies.TryGetValue(id, out var view))
+                {
+                    if (view.ModelId == wanted) { keep.Add(id); continue; }
+                    RemoveBody(id);
+                }
+                var child = item.transform.Find("GFXHolder/Flesh");
+                var mesh = child ? child.GetComponent<MeshRenderer>() : null;
+                if (!mesh || !mesh.enabled || mesh.forceRenderingOff || !mesh.gameObject.activeInHierarchy) continue;
+                bodies.Add(id, new RatBodyView(item, mesh, model, wanted, height));
+                keep.Add(id);
+            }
+        }
+        foreach (uint id in bodies.Keys.Where(id => !keep.Contains(id)).ToArray()) RemoveBody(id);
+    }
+
+    private void RemoveBody(uint id)
+    {
+        if (!bodies.Remove(id, out var body)) return;
+        try { body.Dispose(); }
+        catch (Exception e) { Report("Restore rat remains", e); }
+    }
+
     private readonly Harmony spawnHook = new(ModInfo.Id + ".modelspawn");
     private static Session spawnSession;
 
@@ -389,7 +463,8 @@ internal sealed class Session : IDisposable
             if (!__0) return;
             if (Creature.SpawnedForm(__0.gameObject.name) is not { } form)
             {
-                if (__0.GetComponent<PlayerManager>() || __0.GetComponent<Pet>())
+                if (RoachPrint.IsSpill(__0.gameObject.name)) session.next = 0;
+                else if (__0.GetComponent<PlayerManager>() || __0.GetComponent<Pet>())
                     session.next = session.nextCreatures = 0;
                 return;
             }
@@ -486,6 +561,8 @@ internal sealed class Session : IDisposable
         // Include network spawns and inventory changes from this frame's Update.
         try { RefreshBindings(); }
         catch (Exception e) { Report("Model refresh", e); }
+        try { spills.Resize(); }
+        catch (Exception error) { Report("Cockroach decal size", error); }
         int? local = null;
         if (!cameraFailed)
         {
@@ -535,6 +612,14 @@ internal sealed class Session : IDisposable
         }
         foreach (int id in stale) RemovePet(id);
         stale.Clear();
+        if (bodies.Count > 0)
+        {
+            foreach (var (id, body) in bodies)
+            {
+                try { if (!body.Animate(id, Time.deltaTime)) RemoveBody(id); }
+                catch (Exception e) { Report("Rat remains animation", e); RemoveBody(id); }
+            }
+        }
         creatureError = null;
         if (creatures.Count == 0) return;
         var main = Camera.main;
@@ -570,7 +655,9 @@ internal sealed class Session : IDisposable
 
     private void ClearViews()
     {
+        spills.Clear();
         creatureError = null;
+        foreach (uint id in bodies.Keys.ToArray()) RemoveBody(id);
         foreach (int id in creatures.Keys.ToArray()) RemoveCreature(id);
         ClearPets();
         foreach (int id in views.Keys.ToArray()) Remove(id);

@@ -88,6 +88,15 @@ internal sealed class CreatureView : IDisposable
             bool ready = rig.TryFollowCreature(settings, elapsed);
             elapsed = 0;
             if (!ready) return Wait("Degenerate creature body axes");
+            if (form == CreatureForm.Cockroach && model.LiveFootprint.x == 0)
+            {
+                try { model.LiveFootprint = rig.MeasureRoach(); }
+                catch (Exception error)
+                {
+                    model.LiveFootprint = new Vector2(-1, -1);
+                    Plugin.Logger.LogWarning("Cockroach footprint: " + error.Message);
+                }
+            }
             readiness.Reset();
         }
         Suppress();

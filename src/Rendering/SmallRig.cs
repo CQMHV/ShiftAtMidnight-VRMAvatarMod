@@ -72,6 +72,33 @@ internal sealed class SmallRig : IDisposable
     public void Place(Vector3 position, Quaternion rotation) =>
         anchor.transform.SetPositionAndRotation(position, rotation);
 
+    public void LieDown(Vector3 center, Quaternion rotation, float dt)
+    {
+        if (!Shown)
+        {
+            face.CloseEyes();
+            Pitch(BoneSlot.Spine, 14);
+            Pitch(BoneSlot.Head, 10);
+            Pitch(BoneSlot.LeftUpLeg, -46);
+            Pitch(BoneSlot.RightUpLeg, -23);
+            Pitch(BoneSlot.LeftLeg, 65);
+            Pitch(BoneSlot.RightLeg, 39);
+            Pitch(BoneSlot.LeftArm, 23);
+            Pitch(BoneSlot.RightArm, 32);
+            Pitch(BoneSlot.LeftForeArm, -54);
+            Pitch(BoneSlot.RightForeArm, -72);
+        }
+        var root = anchor.transform;
+        root.rotation = rotation * Quaternion.Euler(0, 0, 90);
+        root.position += center - bones[BoneSlot.Hips].position;
+        springs?.Animate(center, dt, !Shown);
+        if (!Shown) anchor.SetActive(true);
+        Shown = true;
+    }
+
+    public Vector2 MeasureRoach() => Shown || creature.TryApply()
+        ? RoachFootprint.Measure(anchor.transform) : default;
+
     public bool TryFollowCreature(Selections settings, float dt)
     {
         if (!creature.TryApply()) return false;

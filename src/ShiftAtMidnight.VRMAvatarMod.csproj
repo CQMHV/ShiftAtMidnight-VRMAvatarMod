@@ -4,6 +4,7 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
     <ItemGroup>
+        <Interop Include="Unity.RenderPipelines.Universal.Runtime"/>
         <Reference Include="$(BepRoot)/plugins/ShiftAtMidnightLocalizationAPI/ShiftAtMidnightLocalizationAPI.dll" Private="false" />
         <None Update="VRMAvatarMod.Localization.json" CopyToOutputDirectory="PreserveNewest" />
         <Interop Include="PhotonVoice;PhotonVoice.API;PhotonVoice.Fusion;UnityEngine.AudioModule;Unity.TextMeshPro"/>

@@ -30,6 +30,13 @@ internal sealed class FacePlayer(PlayerManager player)
         if (targets.Count == 0) return;
         var sample = player && settings.LipSync && mouth ? voice.Read(player) : default;
         motion.Step(dt, settings.AutoBlink, sample);
+        Apply(false);
+    }
+
+    public void CloseEyes() => Apply(true);
+
+    private void Apply(bool closeEyes)
+    {
         try
         {
             foreach (var (skin, shapes, last) in targets)
@@ -38,7 +45,9 @@ internal sealed class FacePlayer(PlayerManager player)
                 for (int i = 0; i < shapes.Length; i++)
                 {
                     var bind = shapes[i];
-                    float weight = motion.Weight(bind.Key, bind.Binary) * bind.Weight * 100;
+                    float amount = closeEyes ? (bind.Key is Preset.Blink or Preset.Left or Preset.Right ? 1 : 0)
+                        : motion.Weight(bind.Key, bind.Binary);
+                    float weight = amount * bind.Weight * 100;
                     if (last[i] == weight) continue;
                     if (!checkedMesh)
                     {
