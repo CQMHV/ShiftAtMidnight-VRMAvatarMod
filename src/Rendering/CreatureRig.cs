@@ -101,12 +101,12 @@ internal sealed class CreatureRig
         rightLeg = Bind(false, false, RightUpLeg, RightLeg, RightFoot);
     }
 
-    public void Apply()
+    public bool TryApply()
     {
         var forward = (front.position - back.position).normalized;
         var right = (rightArm.Root.position - leftArm.Root.position) + (rightLeg.Root.position - leftLeg.Root.position);
         var up = Vector3.Cross(forward, right).normalized;
-        if (up.sqrMagnitude < .5f) throw new InvalidDataException("Degenerate creature body axes");
+        if (!float.IsFinite(up.sqrMagnitude) || up.sqrMagnitude < .5f) return false;
         // The humanoid spine points along the animal's back. Its chest faces down.
         hips.rotation = Quaternion.LookRotation(-up, forward) * hipBasis;
         var shoulders = (leftArm.Upper.position + rightArm.Upper.position) * .5f;
@@ -126,5 +126,6 @@ internal sealed class CreatureRig
         rightArm.Follow(-forward);
         leftLeg.Follow(forward);
         rightLeg.Follow(forward);
+        return true;
     }
 }

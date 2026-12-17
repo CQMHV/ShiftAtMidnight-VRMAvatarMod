@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using Il2CppInterop.Runtime;
+using HarmonyLib;
 using ShiftAtMidnight.VRMAvatarMod.Models;
 using ShiftAtMidnight.VRMAvatarMod.Networking;
 using ShiftAtMidnight.VRMAvatarMod.Rendering;
@@ -29,7 +30,9 @@ internal sealed class Session : IDisposable
     public bool Scanning => scan != null;
     public int Unresolved { get; private set; }
     private readonly Dictionary<int, string> bindingErrors = new();
-    public string LastError { get; private set; } = "";
+    private string lastError = "";
+    private string creatureError;
+    public string LastError => lastError.Length > 0 ? lastError : creatureError ?? "";
     public readonly HashSet<string> Failed = new();
     private readonly Dictionary<int, AvatarView> views = new();
     private readonly Dictionary<int, PetView> pets = new();
@@ -67,6 +70,13 @@ internal sealed class Session : IDisposable
         try { wardrobe = new UI.Wardrobe(this); }
         catch (Exception e) { Report("Wardrobe initialization", e); }
         Refresh();
+        spawnSession = this;
+        try
+        {
+            spawnHook.Patch(AccessTools.Method(typeof(Fusion.NetworkRunner), "InvokeSpawnedCallback",
+                new[] { typeof(Fusion.NetworkObject) }), postfix: new HarmonyMethod(typeof(Session), nameof(OnSpawned)));
+        }
+        catch (Exception e) { Report("Model spawn callback", e); }
     }
 
     public void Refresh()
@@ -86,7 +96,7 @@ internal sealed class Session : IDisposable
 
     internal void Report(string what, Exception error)
     {
-        LastError = what + " · " + error.GetBaseException().Message;
+        lastError = what + " · " + error.GetBaseException().Message;
         if (errors.Add(LastError)) Plugin.Logger.LogError(what + "\n" + error);
     }
 
@@ -107,7 +117,7 @@ internal sealed class Session : IDisposable
                 ClearViews();
                 DiscardReads();
                 Failed.Clear();
-                if (validConfig) LastError = "";
+                if (validConfig) lastError = "";
                 foreach (var issue in Library.Issues) Plugin.Logger.LogWarning(issue);
                 Plugin.Logger.LogInfo($"Found {Library.Models.Count} local avatar(s)");
                 next = 0;
@@ -115,10 +125,17 @@ internal sealed class Session : IDisposable
             catch (Exception e) { Report("Scan failed", e); }
             scan = null;
         }
+    }
+
+    private bool includeStowed;
+
+    private void RefreshBindings()
+    {
         if (Now >= next || reading.Values.Any(x => x.IsCompleted))
         {
             next = Now + 0.65;
             livePets.Clear();
+            includeStowed = true;
             localPetId = 0;
             petGuard.Run(DiscoverPets, PetFailed);
             lobby.Run(UpdateLobby, LobbyFailed);
@@ -202,13 +219,18 @@ internal sealed class Session : IDisposable
                 bindingErrors.Remove(id);
                 if (wanted.Length == 0) continue;
                 needed.Add(wanted);
-                if (views.TryGetValue(id, out var active))
+                if (views.TryGetValue(id, out var active) && active.ModelId == wanted && active.Alive)
                 {
-                    if (active.ModelId == wanted && active.Alive) { keep.Add(id); continue; }
-                    Remove(id);
+                    keep.Add(id);
+                    continue;
                 }
                 var shared = Acquire(wanted);
-                if (shared == null) continue;
+                if (shared == null)
+                {
+                    if (active != null && active.Alive && reading.ContainsKey(wanted)) keep.Add(id);
+                    continue;
+                }
+                if (active != null) Remove(id);
                 try { views.Add(id, new AvatarView(manager, third, shared, wanted)); }
                 catch
                 {
@@ -231,12 +253,30 @@ internal sealed class Session : IDisposable
         petGuard.Run(() => ReconcilePets(needed), PetFailed);
         // Keep selected assets ready across pickup, throw and respawn transitions.
         var current = Sync.Creatures(Prefs, Available);
-        if (choices != current) nextCreatures = 0;
-        choices = current;
         // Only preload in a playable scene, never while waiting in the title menu.
-        if (live.Count > 0 || livePets.Count > 0)
-            foreach (var id in new[] { choices.Rat, choices.Cockroach })
+        bool inScene = live.Count > 0 || livePets.Count > 0;
+        if (inScene)
+            foreach (var id in new[] { current.Rat, current.Cockroach })
                 if (Available(id) && needed.Add(id)) Acquire(id);
+        // Pin resources still on screen until the replacement has finished loading.
+        foreach (var view in views.Values) needed.Add(view.ModelId);
+        foreach (var view in pets.Values) needed.Add(view.ModelId);
+        string Visible(string previous, string wanted)
+        {
+            if (!inScene) return wanted;
+            string id = ModelTransition.Visible(previous, wanted,
+                assets.ContainsKey(previous) && reading.ContainsKey(wanted));
+            if (id.Length > 0 && assets.ContainsKey(id)) needed.Add(id);
+            return id;
+        }
+        var ready = new CreatureChoices(Visible(choices.Rat, current.Rat), Visible(choices.Cockroach, current.Cockroach));
+        if (choices != ready)
+        {
+            foreach (int key in creatures.Keys.Where(k => creatures[k].ModelId != ready.For(creatures[k].Form)).ToArray())
+                RemoveCreature(key);
+            nextCreatures = 0;
+        }
+        choices = ready;
         foreach (int key in creatures.Keys.Where(k => !needed.Contains(creatures[k].ModelId)).ToArray())
             RemoveCreature(key);
         foreach (var modelId in assets.Keys.Where(k => !needed.Contains(k)).ToArray())
@@ -302,13 +342,14 @@ internal sealed class Session : IDisposable
             int id = pet.GetInstanceID();
             live.Add(id);
             needed.Add(wanted);
-            if (pets.TryGetValue(id, out var existing))
-            {
-                if (existing.ModelId == wanted && existing.Alive) continue;
-                RemovePet(id);
-            }
+            if (pets.TryGetValue(id, out var existing) && existing.ModelId == wanted && existing.Alive) continue;
             var shared = Acquire(wanted);
-            if (shared == null) continue;
+            if (shared == null)
+            {
+                if (!reading.ContainsKey(wanted)) RemovePet(id);
+                continue;
+            }
+            if (existing != null) RemovePet(id);
             try
             {
                 pets.Add(id, new PetView(pet, shared, wanted));
@@ -332,13 +373,55 @@ internal sealed class Session : IDisposable
     }
 
     internal bool ReplacesCreature(Renderer renderer) =>
-        creatures.TryGetValue(renderer.GetInstanceID(), out var view) && view.Shown;
+        creatures.TryGetValue(renderer.GetInstanceID(), out var view) && view.Replacing;
+
+    private readonly Harmony spawnHook = new(ModInfo.Id + ".modelspawn");
+    private static Session spawnSession;
+
+    // Fusion invokes this on both the spawning peer and peers receiving the object.
+    // Claim the renderer now, but wait for LateUpdate to read the animated skeleton.
+    private static void OnSpawned(Fusion.NetworkObject __0)
+    {
+        var session = spawnSession;
+        if (session == null) return;
+        try
+        {
+            if (!__0) return;
+            if (Creature.SpawnedForm(__0.gameObject.name) is not { } form)
+            {
+                if (__0.GetComponent<PlayerManager>() || __0.GetComponent<Pet>())
+                    session.next = session.nextCreatures = 0;
+                return;
+            }
+            string wanted = session.choices.For(form);
+            if (!session.assets.TryGetValue(wanted, out var model)) return;
+            var root = __0.transform;
+            var node = root.Find("GFXHolder/" + Creature.Node(form));
+            if (!node || !session.BindCreature(node, root, form, model, wanted))
+                session.nextCreatures = 0;
+        }
+        catch (Exception e) { session.Report("Model spawn", e); }
+    }
+
+    private bool BindCreature(Transform node, Transform root, CreatureForm form, ModelAssets model, string wanted)
+    {
+        var child = node.Find(form == CreatureForm.Cockroach ? "giant_cockroach" : "rat_exp15");
+        if (!child || (!Creature.Held(form) && !child.gameObject.activeInHierarchy)) return false;
+        var skin = child.GetComponent<SkinnedMeshRenderer>();
+        if (!skin || !skin.sharedMesh || creatures.ContainsKey(skin.GetInstanceID())) return false;
+        var pivot = Creature.Held(form) ? node : root;
+        creatures.Add(skin.GetInstanceID(), new CreatureView(skin, pivot, form, model, wanted));
+        Plugin.Logger.LogDebug($"Applied {wanted} to {form}");
+        return true;
+    }
 
     private void DiscoverCreatures()
     {
         // VRM instances have no Animator. Avoid scanning their many skins.
-        var animators = Object.FindObjectsByType(Il2CppType.Of<Animator>(), FindObjectsSortMode.None);
-        int created = 0;
+        var animators = includeStowed
+            ? Object.FindObjectsByType(Il2CppType.Of<Animator>(), FindObjectsInactive.Include, FindObjectsSortMode.None)
+            : Object.FindObjectsByType(Il2CppType.Of<Animator>(), FindObjectsSortMode.None);
+        includeStowed = false;
         foreach (var item in animators)
         {
             try
@@ -353,19 +436,8 @@ internal sealed class Session : IDisposable
                 if (Creature.Identify(name, parent.name, root.name) is not { } form) continue;
                 string wanted = choices.For(form);
                 if (!assets.TryGetValue(wanted, out var model)) continue;
-                var child = node.Find(form == CreatureForm.Cockroach ? "giant_cockroach" : "rat_exp15");
-                if (!child || !child.gameObject.activeInHierarchy) continue;
-                var skin = child.GetComponent<SkinnedMeshRenderer>();
-                if (!skin || !skin.sharedMesh || creatures.ContainsKey(skin.GetInstanceID())) continue;
-                var pivot = form is CreatureForm.FirstPerson or CreatureForm.ThirdPerson ? node : root;
-                creatures.Add(skin.GetInstanceID(), new CreatureView(skin, pivot, form, model, wanted));
-                Plugin.Logger.LogDebug($"Applied {wanted} to {form}");
-                // Spread large groups over several frames without delaying held or thrown rats for a full scan.
-                if (++created == 2)
-                {
-                    nextCreatures = 0;
-                    break;
-                }
+                // Binding only records the source. The rig is built once visible.
+                BindCreature(node, root, form, model, wanted);
             }
             catch (Exception e) { Report("Creature model", e); }
         }
@@ -398,6 +470,7 @@ internal sealed class Session : IDisposable
                 throw new InvalidDataException("VRM assets incomplete after creation");
             }
             assets.Add(modelId, shared);
+            nextCreatures = 0;
             return shared;
         }
         catch (Exception e)
@@ -410,6 +483,9 @@ internal sealed class Session : IDisposable
 
     public void Animate()
     {
+        // Include network spawns and inventory changes from this frame's Update.
+        try { RefreshBindings(); }
+        catch (Exception e) { Report("Model refresh", e); }
         int? local = null;
         if (!cameraFailed)
         {
@@ -459,6 +535,7 @@ internal sealed class Session : IDisposable
         }
         foreach (int id in stale) RemovePet(id);
         stale.Clear();
+        creatureError = null;
         if (creatures.Count == 0) return;
         var main = Camera.main;
         var eye = main ? main.transform.position : Vector3.zero;
@@ -468,6 +545,11 @@ internal sealed class Session : IDisposable
             try
             {
                 if (!pair.Value.Animate(Prefs, choices, camera, eye, dt)) stale.Add(pair.Key);
+                else if (pair.Value.Error is { } reason)
+                {
+                    creatureError ??= reason;
+                    if (errors.Add(reason)) Plugin.Logger.LogError("Creature: " + reason);
+                }
             }
             catch (Exception e)
             {
@@ -488,6 +570,7 @@ internal sealed class Session : IDisposable
 
     private void ClearViews()
     {
+        creatureError = null;
         foreach (int id in creatures.Keys.ToArray()) RemoveCreature(id);
         ClearPets();
         foreach (int id in views.Keys.ToArray()) Remove(id);
@@ -520,6 +603,9 @@ internal sealed class Session : IDisposable
 
     public void Dispose()
     {
+        spawnSession = null;
+        try { spawnHook.UnpatchSelf(); }
+        catch (Exception e) { Report("Remove model spawn callback", e); }
         try { camera.Dispose(); }
         catch (Exception e) { Report("Restore camera", e); }
         CloseWardrobe();

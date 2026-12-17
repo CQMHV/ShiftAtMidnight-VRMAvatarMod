@@ -279,6 +279,38 @@ try
         b.Tick(bob, bobChoice, bFiles.Contains, now);
         a.Tick(alice, aliceChoice, aFiles.Contains, now);
     }
+    {
+        foreach (string suffix in new[] { "", "(Clone)" })
+        {
+            Require(Creature.SpawnedForm("Rat" + suffix) == CreatureForm.GroundRat &&
+                !Creature.Held(CreatureForm.GroundRat), "claim dropped rat on spawn");
+            Require(Creature.SpawnedForm("ThrownRat" + suffix) == CreatureForm.Thrown &&
+                !Creature.Held(CreatureForm.Thrown), "claim thrown rat on spawn");
+            Require(Creature.SpawnedForm("FleshHead" + suffix) == null &&
+                Creature.SpawnedForm("Rat_prefab" + suffix) == null, "exclude remains and nested rat");
+        }
+        Require(Creature.Held(CreatureForm.FirstPerson) && Creature.Held(CreatureForm.ThirdPerson) &&
+            !Creature.Held(CreatureForm.Cockroach), "prebind stowed held renderers only");
+        foreach (string root in new[] { "Cockroach", "Cockroach(Clone)" })
+        {
+            Require(Creature.SpawnedForm(root) == CreatureForm.Cockroach && !Creature.IsRat(root) &&
+                Creature.Identify(Creature.Node(CreatureForm.Cockroach), "GFXHolder", root) == CreatureForm.Cockroach &&
+                Creature.Identify("Rat_prefab", "GFXHolder", root) == null, "roach spawn matches only roach mesh");
+        }
+        Require(ModelTransition.Visible("old", "new", true) == "old" &&
+            ModelTransition.Visible("old", "new", false) == "new" &&
+            ModelTransition.Visible("old", "", true) == "" &&
+            ModelTransition.Visible("", "new", true) == "", "model load handoff");
+        var pending = new CreatureReadiness();
+        Require(pending.Retry(0, "bounds") && pending.Retry(.2, "axes") && pending.Error == null, "transient pose");
+        Require(!pending.Retry(.5, "axes") && pending.Error == "axes", "persistent invalid pose");
+        var secondCreature = new CreatureReadiness();
+        secondCreature.Retry(1, "bounds");
+        secondCreature.Retry(2, "bounds");
+        pending.Reset();
+        Require(!pending.Pending && pending.Error == null && secondCreature.Error == "bounds" &&
+            pending.Retry(5, "axes") && pending.Pending, "isolated recovery");
+    }
     aliceChoice.Rat = "studio.night";
     bobChoice.Cockroach = "local.guest";
     Exchange(0);

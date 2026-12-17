@@ -72,10 +72,11 @@ internal sealed class SmallRig : IDisposable
     public void Place(Vector3 position, Quaternion rotation) =>
         anchor.transform.SetPositionAndRotation(position, rotation);
 
-    public void FollowCreature(Selections settings, float dt)
+    public bool TryFollowCreature(Selections settings, float dt)
     {
-        creature.Apply();
+        if (!creature.TryApply()) return false;
         Finish(settings, dt);
+        return true;
     }
 
     public void Pose(Selections settings, float distance, float dt, bool eating)
