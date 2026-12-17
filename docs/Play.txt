@@ -19,6 +19,7 @@ ShiftAtMidnight-VRMAvatarMod  |  Windows x64
 联机
 每位玩家都要安装模组。默认开启“同步标识”，分享本局玩家和宠物编号以及对应的模型 ID。房主还会分享老鼠和蟑螂的模型 ID。
 在 F8 → 老鼠与蟑螂中，队友默认跟随房主。打开“屏蔽房主设置”可使用自己的选择，退出房间后自动关闭。两类分别判断。房主未同步或本机缺少对应模型时，先用自己的选择，再用游戏原版。房主明确选择原版时直接显示原版。
+在“老鼠死亡后”和“蟑螂死亡后”中，默认沿用活着时的模型，也可指定其他 VRM 或选择游戏原版。老鼠会侧躺，蟑螂会留下正面或背面的压扁图案，可用拖把清理。房主会同步死亡外观设置，以及已确认的老鼠掉落物网络编号和尺寸。
 要看到队友选择的模型，自己也要有同一份文件或相同 ID 的本地模型。
 缺少模型时可设“全局回退”，也能点某位队友单独指定。没有可用选项时显示原版。
 如需自定义 ID，给模型单独建一个子文件夹，放一个 .vrm 和一个 UTF-8 的 avatar.json。
@@ -41,6 +42,7 @@ English
 5. Press F8, choose Me → Player model, select the avatar and click Wear this model. Use Refresh after adding files.
    Choose Me → Pet model and click Use for pets. Set separate fallbacks under each teammate.
    Under Rats & cockroaches, guests follow the host's shared model IDs. Ignore host uses your choices until you leave. Each species uses your selection if the host does not share a model or you lack the file, then the game original if your selection is unavailable. An explicit original from the host takes priority.
+   Under Rat death and Roach death, keep the living model (default), select another VRM or choose the game original. Rats lie on their side. Cockroaches leave a flattened front or back print that you can mop up. The host shares these choices and the network IDs and sizes of confirmed rat drops.
    Close the menu during a shift. Press F5 to cycle through rear, front and first-person views.
    Scroll to zoom or hold Alt and move the mouse to orbit. Open F8 → Camera & face to toggle auto blink and lip sync, adjust the position
    and turn on Remember view to keep the selected view across sessions.

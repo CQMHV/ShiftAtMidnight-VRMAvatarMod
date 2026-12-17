@@ -18,6 +18,8 @@ Choose your pet under **F8 → Me → Pet model**. Select a teammate or the defa
 
 In **F8 → Rats & cockroaches**, guests follow the host's shared model IDs by default. Turn on **Ignore host** to use your choices for both species until you leave the lobby. Each species uses your selection if the host does not share a model or you lack the file, then the game original if your selection is unavailable. An explicit original from the host takes priority.
 
+Under **Rat death** and **Roach death**, keep the living model (default), select another VRM or choose the game original. Rats lie on their side. Cockroaches leave a flattened front or back print that you can mop up. The host shares these choices and the network IDs and sizes of confirmed rat drops.
+
 ## Camera
 
 | Control | Action |

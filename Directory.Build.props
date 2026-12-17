@@ -10,7 +10,7 @@
         <PathMap Condition="'$(ArtifactsPath)' != ''">$(ArtifactsPath)=/build,$(PathMap)</PathMap>
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
         <DebugType>embedded</DebugType>
-        <Version>1.2.0</Version>
+        <Version>1.3.0</Version>
         <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
         <CheckEolTargetFramework>false</CheckEolTargetFramework>
     </PropertyGroup>

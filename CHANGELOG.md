@@ -5,10 +5,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-17
+
+### Added
+
+- Choose what remains after a rat or cockroach dies in **F8 → Rats & cockroaches**. Keep the living model by default, choose another VRM or use the game original.
+- Rat drops show a small, reclining model at the live rat's scale. Other sources of flesh are unaffected.
+- Cockroaches leave a washable print of the selected model, face up about one third of the time and face down otherwise. The game's random roll sets the print to 1–3 times the living model's footprint along each axis.
+- Guests follow the host's death appearance settings unless they enable **Ignore host**. The host also shares network IDs and dimensions for rat drops.
+
 ### Changed
 
 - The wardrobe follows all nine game languages. Change the language in the game settings. The separate language button has been removed.
 - Manual installs now require ShiftAtMidnightLocalizationAPI 1.0.0. Keep `VRMAvatarMod.Localization.json` beside the plugin DLL.
+
+### Fixed
+
+- Opening the wardrobe blocks local gameplay controls until it closes.
+- Reduce flashes of the original model when picking up, throwing or dropping rats, spawning creatures and switching between VRMs.
+- Retry temporary creature pose and size errors and clear their warnings when the model recovers.
 
 ## [1.2.0] - 2026-12-17
 
@@ -88,7 +103,8 @@ This release has not been tested in game. See the [installation guide](https://g
 - Share model IDs through the Steam lobby. Teammates with the mod use their own local copies of matching avatars. Sharing is enabled by default and can be turned off. Model files stay on your device.
 - Set a global fallback avatar and override it for individual teammates whose models are missing locally. Preferences are saved on your device.
 
-[Unreleased]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.2.0...main
+[Unreleased]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.3.0...main
+[1.3.0]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.0.0...v1.0.1
