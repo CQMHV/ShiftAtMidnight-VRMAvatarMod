@@ -16,6 +16,11 @@ internal sealed class SmallRig : IDisposable
     private readonly Dictionary<BoneSlot, Quaternion> rest = new();
     private readonly Vector3 hipOrigin;
     private readonly float height;
+    private readonly float petScale;
+    private readonly PetPounce pounce = new();
+    private readonly Quaternion leftBind, rightBind;
+    private PetPlayerPose playerPose;
+    private bool poseFailed;
     public bool Alive => anchor;
     public bool Shown { get; private set; }
 
@@ -40,6 +45,9 @@ internal sealed class SmallRig : IDisposable
                 creature = new CreatureRig(original.transform, form.Value, bones);
             else
             {
+                petScale = scale;
+                leftBind = bones[BoneSlot.LeftArm].localRotation;
+                rightBind = bones[BoneSlot.RightArm].localRotation;
                 foreach (var (key, bone) in bones) rest[key] = bone.localRotation;
                 LowerArm(BoneSlot.LeftArm, BoneSlot.LeftForeArm, -1);
                 LowerArm(BoneSlot.RightArm, BoneSlot.RightForeArm, 1);
@@ -106,23 +114,54 @@ internal sealed class SmallRig : IDisposable
         return true;
     }
 
-    public void Pose(Selections settings, float distance, float dt, bool eating)
+    public void Pose(Selections settings, float distance, float dt, bool eating, PetAction action, float floor)
     {
-        motion.Step(distance, height, dt, eating);
+        var root = anchor.transform;
+        root.localScale = Vector3.one * (petScale * action.Size);
+        motion.Step(action.Down ? 0 : distance, height, dt, eating && !action.Down);
         var hip = bones[BoneSlot.Hips];
         hip.localPosition = hipOrigin;
-        hip.position += anchor.transform.up * (motion.Bob * height);
-        Pitch(BoneSlot.Spine, 32 * motion.Eat);
-        Pitch(BoneSlot.Head, motion.Nod);
-        float swing = motion.Swing;
-        Pitch(BoneSlot.LeftUpLeg, -28 * swing);
-        Pitch(BoneSlot.RightUpLeg, 28 * swing);
-        Pitch(BoneSlot.LeftLeg, 34 * Math.Max(0, -swing));
-        Pitch(BoneSlot.RightLeg, 34 * Math.Max(0, swing));
-        Pitch(BoneSlot.LeftArm, 22 * swing - 32 * motion.Eat);
-        Pitch(BoneSlot.RightArm, -22 * swing - 32 * motion.Eat);
-        Pitch(BoneSlot.LeftForeArm, -12 - 28 * motion.Eat);
-        Pitch(BoneSlot.RightForeArm, -12 - 28 * motion.Eat);
+        if (action.Down && playerPose == null && !poseFailed)
+        {
+            foreach (var pair in rest) bones[pair.Key].localRotation = pair.Value;
+            bones[BoneSlot.LeftArm].localRotation = leftBind;
+            bones[BoneSlot.RightArm].localRotation = rightBind;
+            try { playerPose = PetPlayerPose.Create(root, bones); }
+            catch (Exception ex)
+            {
+                poseFailed = true;
+                Plugin.Logger.LogWarning($"Pet downed animation unavailable: {ex.Message}");
+            }
+        }
+        if (playerPose != null)
+            foreach (var pair in rest)
+                if (pair.Key < BoneSlot.LeftHandThumb1) bones[pair.Key].localRotation = pair.Value;
+        var pose = pounce.Step(action);
+        float reach = pose.Reach, crouch = pose.Crouch;
+        float idle = 1 - pose.Weight;
+        hip.position += (root.up * (motion.Bob * idle + pose.Lift) + root.forward * pose.Forward)
+            * (height * action.Size);
+        Pitch(BoneSlot.Spine, 32 * motion.Eat * idle + 48 * reach + 19 * crouch);
+        Pitch(BoneSlot.Head, motion.Nod * idle - 34 * reach - 13 * crouch);
+        float swing = motion.Swing * idle;
+        float thigh = -34 * crouch + 19 * reach;
+        float knee = 68 * crouch + 23 * reach;
+        Pitch(BoneSlot.LeftUpLeg, -28 * swing + thigh);
+        Pitch(BoneSlot.RightUpLeg, 28 * swing + thigh);
+        Pitch(BoneSlot.LeftLeg, 34 * Math.Max(0, -swing) + knee);
+        Pitch(BoneSlot.RightLeg, 34 * Math.Max(0, swing) + knee);
+        // Both arms reach ahead in world space despite the forward torso pitch.
+        float arm = -32 * motion.Eat * idle + 20 * crouch - 126 * reach;
+        float elbow = -12 - 28 * motion.Eat * idle - 30 * crouch;
+        Pitch(BoneSlot.LeftArm, 22 * swing + arm);
+        Pitch(BoneSlot.RightArm, -22 * swing + arm);
+        Pitch(BoneSlot.LeftForeArm, elbow);
+        Pitch(BoneSlot.RightForeArm, elbow);
+        if (playerPose != null && !playerPose.Apply(root, hip, action.Down, dt, height * action.Size, floor))
+        {
+            playerPose.Dispose();
+            playerPose = null;
+        }
         Finish(settings, dt);
     }
 
@@ -142,6 +181,7 @@ internal sealed class SmallRig : IDisposable
 
     public void Dispose()
     {
+        playerPose?.Dispose();
         Hide();
         if (anchor) Object.Destroy(anchor);
     }

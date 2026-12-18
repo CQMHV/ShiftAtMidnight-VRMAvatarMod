@@ -50,9 +50,11 @@ internal sealed class PetView : IDisposable
         previous = position;
         var forward = root.forward;
         forward.y = 0;
+        var action = PetAction.Read(pet.GetInstanceID());
         rig.Place(position + Vector3.up * ground,
-            forward.sqrMagnitude > .001f ? Quaternion.LookRotation(forward) : Quaternion.identity);
-        rig.Pose(settings, shown ? delta.magnitude : 0, Time.deltaTime, pet.currentlyEatingFlesh);
+            Quaternion.Euler(0, action.Turn, 0) *
+            (forward.sqrMagnitude > .001f ? Quaternion.LookRotation(forward) : Quaternion.identity));
+        rig.Pose(settings, shown ? delta.magnitude : 0, Time.deltaTime, pet.currentlyEatingFlesh, action, position.y);
         if (shown) return;
         shown = true;
         foreach (var part in body) if (part) part.forceRenderingOff = true;

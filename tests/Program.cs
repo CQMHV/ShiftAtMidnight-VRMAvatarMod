@@ -176,6 +176,44 @@ try
     Require(loaded.Pet == other && loaded.Mine == modelId, "pet appearance is independent");
     Require(loaded.DefaultPet == modelId && loaded.PetOverrides[2] == modelId && loaded.Players[2] == other,
         "pet and player fallback settings persist separately");
+    foreach (var height in new[] { .45f, .95f, .001f })
+    foreach (var floor in new[] { -3f, 0f, 2.5f })
+    {
+        float hip = floor - height * .3f;
+        float lowest = Math.Min(PetGround.Support(BoneSlot.Hips, hip, height),
+            PetGround.Support(BoneSlot.Head, hip - height * .1f, height));
+        float rise = PetGround.Offset(floor, lowest, 1);
+        Require(hip + rise > floor && Math.Abs(lowest + rise - floor) < .00001f, "downed pet stays above floor");
+        Require(PetGround.Offset(floor, lowest, 0) == 0 && PetGround.Offset(floor, lowest, .5f) == rise * .5f,
+            "pet rescue releases ground correction");
+        Require(PetGround.Offset(floor, floor + height, 1) < 0, "floating pet settles");
+    }
+    const string motionKey = "CQMHV.ShiftAtMidnight.PetMotion";
+    Require(PetAction.Read(42) == default && PetAction.Read(42).Size == 1, "standalone pet");
+    AppDomain.CurrentDomain.SetData(motionKey, new Func<int, (float, float, bool, float)>(id => id switch
+    {
+        42 => (-.45f, 30f, false, 0f),
+        43 => (1f, 0f, false, 0f),
+        44 => (0f, 0f, true, .75f),
+        _ => default
+    }));
+    try
+    {
+        var pounce = new PetPounce();
+        var prep = pounce.Step(PetAction.Read(42));
+        Require(prep.Crouch == 1 && prep.Forward < 0 && prep.Lift < 0 && PetAction.Read(42).Turn == 30, "pet crouch");
+        var airborne = pounce.Step(new(.6f, 0, false, 0));
+        var hit = pounce.Step(PetAction.Read(43));
+        Require(airborne.Lift > 0 && hit.Lift > airborne.Lift && hit.Forward > airborne.Forward && hit.Reach == 1, "pet pounce");
+        var landing = pounce.Step(new(.6f, 0, false, 0));
+        Require(landing.Lift < 0 && landing.Crouch > 0 && landing.Forward < hit.Forward, "pet landing");
+        Require(pounce.Step(default) == default, "pet recovery");
+        Require(pounce.Step(new(1, 0, true, 0)) == default && pounce.Step(new(1, 0, false, .2f)) == default, "pet interrupted");
+        Require(PetAction.Read(44) is { Down: true, Size: .25f }, "pet death");
+        Require(PetAction.Read(45) == default, "unrelated pet");
+    }
+    finally { AppDomain.CurrentDomain.SetData(motionKey, null); }
+    Require(PetAction.Read(42) == default, "combat unloaded");
     var petMotion = new PetMotion();
     petMotion.Step(0, .6f, .02f, false);
     Require(petMotion.Swing == 0 && petMotion.Eat == 0, "idle pet");

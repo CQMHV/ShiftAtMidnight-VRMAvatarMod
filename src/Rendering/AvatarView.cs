@@ -45,30 +45,7 @@ internal sealed class AvatarView : IDisposable
             anchor.transform.SetParent(body, false);
             face = new FacePlayer(player);
             var (nodes, target) = model.Instantiate(anchor.transform, shell.gameObject.layer, face);
-            var bones = source.bones;
-            var bind = ReadBindPose(source.sharedMesh, bones.Length);
-            var skeleton = new Dictionary<string, (Transform Node, Matrix4x4 Bind)>();
-            var meshToBody = body.worldToLocalMatrix * shell.localToWorldMatrix;
-            for (int i = 0; i < bones.Length; i++)
-                if (bones[i]) skeleton[bones[i].name] = (bones[i], meshToBody * bind[i].inverse);
-
-            var rest = new Dictionary<BoneSlot, Matrix4x4>();
-            var driven = new Dictionary<BoneSlot, Transform>();
-            foreach (var slot in target.Keys)
-            {
-                if (slot >= BoneSlot.LeftHandThumb1) continue;
-                string name = "mixamorig:" + (slot switch
-                {
-                    BoneSlot.Chest => target.ContainsKey(BoneSlot.UpperChest) ? "Spine1" : "Spine2",
-                    BoneSlot.UpperChest => "Spine2",
-                    BoneSlot.LeftToes => "LeftToeBase",
-                    BoneSlot.RightToes => "RightToeBase",
-                    _ => slot.ToString()
-                });
-                if (!skeleton.TryGetValue(name, out var bone)) throw new InvalidDataException("Missing source bone " + name);
-                rest.Add(slot, bone.Bind);
-                driven.Add(slot, bone.Node);
-            }
+            ReadPlayerBones(body, shell, source, target, out var rest, out var driven);
             srcHip = driven[BoneSlot.Hips];
             dstHip = target[BoneSlot.Hips];
             sourceThigh = driven[BoneSlot.LeftUpLeg];
@@ -82,18 +59,10 @@ internal sealed class AvatarView : IDisposable
 
             // Compute offsets from the game's bind pose, never the animation at the time of switching.
             // The target is traversed parent first, even when the source has an extra spine bone.
-            var aim = new Dictionary<BoneSlot, BoneSlot>();
-            void Chain(BoneSlot a, BoneSlot b, BoneSlot c)
-            {
-                aim.Add(a, b);
-                aim.Add(b, c);
-                if (c is BoneSlot.LeftFoot or BoneSlot.RightFoot)
-                    legs.Add(new Limb(target[a], target[b], target[c], driven[c]));
-            }
-            Chain(BoneSlot.LeftArm, BoneSlot.LeftForeArm, BoneSlot.LeftHand);
-            Chain(BoneSlot.RightArm, BoneSlot.RightForeArm, BoneSlot.RightHand);
-            Chain(BoneSlot.LeftUpLeg, BoneSlot.LeftLeg, BoneSlot.LeftFoot);
-            Chain(BoneSlot.RightUpLeg, BoneSlot.RightLeg, BoneSlot.RightFoot);
+            legs.Add(new Limb(target[BoneSlot.LeftUpLeg], target[BoneSlot.LeftLeg],
+                target[BoneSlot.LeftFoot], driven[BoneSlot.LeftFoot]));
+            legs.Add(new Limb(target[BoneSlot.RightUpLeg], target[BoneSlot.RightLeg],
+                target[BoneSlot.RightFoot], driven[BoneSlot.RightFoot]));
             armAnimator = owner.armsAnim;
             leftHand = new AnimatedHand(body, target, rest, true);
             rightHand = new AnimatedHand(body, target, rest, false);
@@ -124,17 +93,9 @@ internal sealed class AvatarView : IDisposable
                 var slot = model.Parts[i].BoneSlot;
                 if (!driven.ContainsKey(slot)) continue;
                 var to = nodes[i];
-                var neutral = Quaternion.Inverse(body.rotation) * to.rotation;
+                var neutral = PlayerNeutral(body, target, rest, slot);
                 if (slot == BoneSlot.LeftHand) neutral = leftHand.Calibration * neutral;
                 if (slot == BoneSlot.RightHand) neutral = rightHand.Calibration * neutral;
-                if (aim.TryGetValue(slot, out var child))
-                {
-                    var a = rest[slot];
-                    var b = rest[child];
-                    var intended = new Vector3(b.m03 - a.m03, b.m13 - a.m13, b.m23 - a.m23);
-                    var actual = body.InverseTransformDirection(target[child].position - to.position);
-                    neutral = Quaternion.FromToRotation(actual, intended) * neutral;
-                }
                 links.Add((driven[slot], to, Quaternion.Inverse(rest[slot].rotation) * neutral));
             }
             foreach (var name in new[] { "PlayerJumpsuit", "Player_Shirt", "Head", "Hand.L", "Hand.R" })
@@ -151,14 +112,75 @@ internal sealed class AvatarView : IDisposable
         catch { Dispose(); throw; }
     }
 
-    private static unsafe Matrix4x4[] ReadBindPose(Mesh mesh, int expected)
+    internal static Quaternion PlayerNeutral(Transform body, Dictionary<BoneSlot, Transform> target,
+        Dictionary<BoneSlot, Matrix4x4> rest, BoneSlot slot)
+    {
+        var child = slot switch
+        {
+            BoneSlot.LeftArm => BoneSlot.LeftForeArm,
+            BoneSlot.LeftForeArm => BoneSlot.LeftHand,
+            BoneSlot.RightArm => BoneSlot.RightForeArm,
+            BoneSlot.RightForeArm => BoneSlot.RightHand,
+            BoneSlot.LeftUpLeg => BoneSlot.LeftLeg,
+            BoneSlot.LeftLeg => BoneSlot.LeftFoot,
+            BoneSlot.RightUpLeg => BoneSlot.RightLeg,
+            BoneSlot.RightLeg => BoneSlot.RightFoot,
+            _ => slot
+        };
+        var neutral = Quaternion.Inverse(body.rotation) * target[slot].rotation;
+        if (child == slot) return neutral;
+        var a = rest[slot];
+        var b = rest[child];
+        var intended = new Vector3(b.m03 - a.m03, b.m13 - a.m13, b.m23 - a.m23);
+        var actual = body.InverseTransformDirection(target[child].position - target[slot].position);
+        return Quaternion.FromToRotation(actual, intended) * neutral;
+    }
+
+    internal static void ReadPlayerBones(Transform body, Transform shell, SkinnedMeshRenderer source,
+        Dictionary<BoneSlot, Transform> target, out Dictionary<BoneSlot, Matrix4x4> rest,
+        out Dictionary<BoneSlot, Transform> driven, bool doll = false)
+    {
+        var bones = source.bones;
+        var bind = ReadBindPose(source.sharedMesh, bones.Length);
+        var skeleton = new Dictionary<string, (Transform Node, Matrix4x4 Bind)>();
+        var meshToBody = body.worldToLocalMatrix * shell.localToWorldMatrix;
+        for (int i = 0; i < bones.Length; i++)
+            if (bones[i]) skeleton[bones[i].name] = (bones[i], meshToBody * bind[i].inverse);
+
+        rest = new();
+        driven = new();
+        foreach (var slot in target.Keys)
+        {
+            if (slot >= BoneSlot.LeftHandThumb1) continue;
+            string name = "mixamorig:" + (slot switch
+            {
+                BoneSlot.Chest => target.ContainsKey(BoneSlot.UpperChest) ? "Spine1" : "Spine2",
+                BoneSlot.UpperChest => "Spine2",
+                BoneSlot.LeftToes => "LeftToeBase",
+                BoneSlot.RightToes => "RightToeBase",
+                _ => slot.ToString()
+            });
+            // Both doll rigs parent the head directly to the neck, but use different neck names.
+            if (doll && slot == BoneSlot.Neck)
+            {
+                if (!skeleton.TryGetValue("mixamorig:Head", out var head) || !head.Node.parent)
+                    throw new InvalidDataException("Missing doll head or neck joint");
+                name = head.Node.parent.name;
+            }
+            if (!skeleton.TryGetValue(name, out var bone)) throw new InvalidDataException("Missing source bone " + name);
+            rest.Add(slot, bone.Bind);
+            driven.Add(slot, bone.Node);
+        }
+    }
+
+    internal static unsafe Matrix4x4[] ReadBindPose(Mesh mesh, int expected)
     {
         // Unity owns this view. Copy immediately on the main thread before touching the mesh again.
         IntPtr ptr = mesh.GetCachedPtr();
         int n = Mesh.get_bindposeCount_Injected(ptr);
-        if (n != expected || n <= 0) throw new InvalidDataException("Player skin has inconsistent bone data");
+        if (n != expected || n <= 0) throw new InvalidDataException("Skin has inconsistent bone data");
         IntPtr data = Mesh.GetBindposesArray_Injected(ptr);
-        if (data == IntPtr.Zero) throw new InvalidDataException("Player mesh has no bind pose");
+        if (data == IntPtr.Zero) throw new InvalidDataException("Mesh has no bind pose");
         return new ReadOnlySpan<Matrix4x4>((void*)data, n).ToArray();
     }
 
