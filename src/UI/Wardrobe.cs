@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using ShiftAtMidnight.VRMAvatarMod.Models;
+using ShiftAtMidnight.VRMAvatarMod.Networking;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using static ShiftAtMidnight.VRMAvatarMod.UI.Board;
@@ -9,7 +10,8 @@ namespace ShiftAtMidnight.VRMAvatarMod.UI;
 internal sealed class Wardrobe(Session session) : IDisposable
 {
     private enum Target { Mine, Default, Peer, Creatures }
-    private bool editingRoach, editingDeath;
+    private bool editingRoach, editingDeath, editingMonsters;
+    private MonsterKind monster;
     private bool DeathTab => target == Target.Creatures && editingDeath;
     private (bool Following, string Choice) creaturePreview;
     private bool editingPet;
@@ -39,6 +41,8 @@ internal sealed class Wardrobe(Session session) : IDisposable
     private string ActiveChoice => target switch
     {
         Target.Mine => editingPet ? Settings.Pet : Settings.Mine,
+        Target.Creatures when editingMonsters => (session.Sync.FollowingHost ? session.DisplayedMonsters :
+            MonsterChoices.Local(Settings)).For(monster),
         Target.Creatures when editingRoach && editingDeath => session.Sync.FollowingHost ? session.DisplayedRoachDeath : Settings.RoachDeath,
         Target.Creatures when editingDeath => session.Sync.FollowingHost ? session.DisplayedDeath : Settings.RatDeath,
         Target.Creatures when session.Sync.FollowingHost =>
@@ -97,6 +101,7 @@ internal sealed class Wardrobe(Session session) : IDisposable
             layout.Add(session.Sync.HostCreatures);
             layout.Add(session.Sync.HostDeath);
             layout.Add(session.Sync.HostRoachDeath);
+            layout.Add(session.Sync.HostMonsters);
             layout.Add(session.LobbyDisabled);
             layout.Add(session.PlayersDisabled);
             layout.Add(session.Unresolved);
@@ -213,7 +218,16 @@ internal sealed class Wardrobe(Session session) : IDisposable
         else if (target == Target.Creatures)
         {
             if (session.Sync.FollowingHost) return;
-            if (editingDeath && editingRoach) Settings.RoachDeath = selected;
+            if (editingMonsters)
+            {
+                switch (monster)
+                {
+                    case MonsterKind.Mutant: Settings.Mutant = selected; break;
+                    case MonsterKind.ForestRake: Settings.ForestRake = selected; break;
+                    case MonsterKind.BabyDoll: Settings.BabyDoll = selected; break;
+                }
+            }
+            else if (editingDeath && editingRoach) Settings.RoachDeath = selected;
             else if (editingDeath) Settings.RatDeath = selected;
             else if (editingRoach) Settings.Cockroach = selected;
             else Settings.Rat = selected;
@@ -344,8 +358,14 @@ internal sealed class Wardrobe(Session session) : IDisposable
         Row(110, L("me"), Name(editingPet ? Settings.Pet : Settings.Mine), Target.Mine);
         b.Button(L("camera"), 18, 552, 226, 35, () => { cameraPanel = true; dirty = true; });
         Row(186, L("fallback"), Name(GlobalChoice), Target.Default);
-        b.Button(L("pests"), 18, 260, 226, 38,
-            () => Focus(Target.Creatures), target == Target.Creatures);
+        void Creatures(bool monsters)
+        {
+            editingMonsters = monsters;
+            editingDeath = editingRoach = false;
+            Focus(Target.Creatures);
+        }
+        b.Button(L("pests"), 18, 260, 110, 38, () => Creatures(false), target == Target.Creatures && !editingMonsters);
+        b.Button(L("monsters"), 132, 260, 112, 38, () => Creatures(true), target == Target.Creatures && editingMonsters);
         var players = session.Peers;
         int pages = Math.Max(1, (players.Count + 2) / 3);
         peerPage = Math.Min(peerPage, pages - 1);
@@ -382,7 +402,15 @@ internal sealed class Wardrobe(Session session) : IDisposable
             else editingPet = right;
             Focus(target, peer);
         }
-        if (creatures)
+        if (creatures && editingMonsters)
+        {
+            void MonsterTab(string label, MonsterKind kind, int x, int width) =>
+                b.Button(label, x, 94, width, 38, () => { monster = kind; Focus(target); }, monster == kind);
+            MonsterTab(L("mutant"), MonsterKind.Mutant, 283, 126);
+            MonsterTab(L("forestRake"), MonsterKind.ForestRake, 413, 129);
+            MonsterTab(L("babyDoll"), MonsterKind.BabyDoll, 546, 158);
+        }
+        else if (creatures)
         {
             b.Button(L("rat"), 283, 94, 78, 38, () => Tab(false), !editingRoach && !editingDeath);
             b.Button(L("ratDeath"), 365, 94, 101, 38, () => Tab(false, true), !editingRoach && editingDeath);
@@ -400,7 +428,7 @@ internal sealed class Wardrobe(Session session) : IDisposable
         {
             if (session.Sync.FollowingHost)
             {
-                var host = editingDeath ? (editingRoach ? session.Sync.HostRoachDeath : session.Sync.HostDeath) : editingRoach ? session.Sync.HostCreatures.Cockroach : session.Sync.HostCreatures.Rat;
+                var host = editingMonsters ? session.Sync.HostMonsters.For(monster) : editingDeath ? (editingRoach ? session.Sync.HostRoachDeath : session.Sync.HostDeath) : editingRoach ? session.Sync.HostCreatures.Cockroach : session.Sync.HostCreatures.Rat;
                 subtitle = (host == ActiveChoice ? L("host") : L("fallbackPrefix")) + Name(ActiveChoice);
             }
             b.Label(subtitle, 286, 134, 220, 34, 15, Muted);

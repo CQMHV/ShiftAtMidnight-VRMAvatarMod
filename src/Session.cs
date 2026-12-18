@@ -35,6 +35,10 @@ internal sealed class Session : IDisposable
     public string LastError => lastError.Length > 0 ? lastError : creatureError ?? "";
     public readonly HashSet<string> Failed = new();
     private readonly Dictionary<int, AvatarView> views = new();
+    private readonly Dictionary<int, MonsterView> monsters = new();
+    private readonly Dictionary<int, double> monsterRetry = new();
+    internal MonsterChoices DisplayedMonsters { get; private set; } = new("", "", "");
+    private bool MonstersSelected => DisplayedMonsters != new MonsterChoices("", "", "");
     private readonly Dictionary<int, PetView> pets = new();
     private readonly Dictionary<int, CreatureView> creatures = new();
     private readonly Dictionary<uint, RatBodyView> bodies = new();
@@ -150,7 +154,7 @@ internal sealed class Session : IDisposable
             lobby.Run(UpdateLobby, LobbyFailed);
             players.Run(Reconcile, PlayersFailed);
         }
-        if (Now >= nextCreatures && (assets.ContainsKey(choices.Rat) || assets.ContainsKey(choices.Cockroach)))
+        if (Now >= nextCreatures && (MonstersSelected || assets.ContainsKey(choices.Rat) || assets.ContainsKey(choices.Cockroach)))
         {
             nextCreatures = Now + .16;
             try { DiscoverCreatures(); }
@@ -182,6 +186,8 @@ internal sealed class Session : IDisposable
         {
             Plugin.Logger.LogWarning($"Reloading invalidated VRM assets for {id}");
             foreach (var key in views.Keys.Where(k => views[k].ModelId == id).ToArray()) Remove(key);
+            foreach (var pair in monsters)
+                if (DisplayedMonsters.For(pair.Value.Kind) == id) RemoveMonster(pair.Key);
             foreach (var key in pets.Keys.Where(k => pets[k].ModelId == id).ToArray()) RemovePet(key);
             foreach (var key in bodies.Keys.Where(k => bodies[k].ModelId == id).ToArray()) RemoveBody(key);
             foreach (var key in creatures.Keys.Where(k => creatures[k].ModelId == id).ToArray()) RemoveCreature(key);
@@ -264,6 +270,7 @@ internal sealed class Session : IDisposable
         petGuard.Run(() => ReconcilePets(needed), PetFailed);
         // Keep selected assets ready across pickup, throw and respawn transitions.
         var current = Sync.Creatures(Prefs, Available);
+        var wantedMonsters = Sync.Monsters(Prefs, Available);
         DisplayedDeath = Sync.DeathChoice(Prefs, Available);
         DisplayedRoachDeath = Sync.DeathChoice(Prefs, Available, true);
         string printId = RoachPrint.Model(DisplayedRoachDeath, current.Cockroach);
@@ -283,6 +290,24 @@ internal sealed class Session : IDisposable
                 assets.ContainsKey(previous) && reading.ContainsKey(wanted));
             if (id.Length > 0 && assets.ContainsKey(id)) needed.Add(id);
             return id;
+        }
+        string PrepareMonster(string previous, string wanted)
+        {
+            if (!inScene) return "";
+            if (Available(wanted) && needed.Add(wanted)) Acquire(wanted);
+            return Visible(previous, wanted);
+        }
+        var readyMonsters = new MonsterChoices(
+            PrepareMonster(DisplayedMonsters.Mutant, MonsterView.Query == null ? "" : wantedMonsters.Mutant),
+            PrepareMonster(DisplayedMonsters.ForestRake, wantedMonsters.ForestRake),
+            PrepareMonster(DisplayedMonsters.BabyDoll, wantedMonsters.BabyDoll));
+        if (DisplayedMonsters != readyMonsters)
+        {
+            foreach (var (id, view) in monsters)
+                if (DisplayedMonsters.For(view.Kind) != readyMonsters.For(view.Kind)) RemoveMonster(id);
+            DisplayedMonsters = readyMonsters;
+            monsterRetry.Clear();
+            nextCreatures = 0;
         }
         var ready = new CreatureChoices(Visible(choices.Rat, current.Rat), Visible(choices.Cockroach, current.Cockroach));
         if (choices != ready)
@@ -463,6 +488,7 @@ internal sealed class Session : IDisposable
             if (!__0) return;
             if (Creature.SpawnedForm(__0.gameObject.name) is not { } form)
             {
+                if (session.MonstersSelected) session.nextCreatures = 0;
                 if (RoachPrint.IsSpill(__0.gameObject.name)) session.next = 0;
                 else if (__0.GetComponent<PlayerManager>() || __0.GetComponent<Pet>())
                     session.next = session.nextCreatures = 0;
@@ -503,6 +529,11 @@ internal sealed class Session : IDisposable
             {
                 if (!item) continue;
                 string name = item.name;
+                if (MonstersSelected && name is ("The Rake 1" or "Baby Doll"))
+                {
+                    BindMonster(item.Cast<Animator>());
+                    continue;
+                }
                 if (name is not ("Rat_prefab" or "Rat" or "giant_cockroach")) continue;
                 var node = item.Cast<Animator>().transform;
                 var parent = node.parent;
@@ -553,6 +584,53 @@ internal sealed class Session : IDisposable
             Failed.Add(modelId);
             Report("Model " + modelId, e);
             return null;
+        }
+    }
+
+    private void RemoveMonster(int id)
+    {
+        if (monsters.Remove(id, out var view)) view.Dispose();
+    }
+
+    private void BindMonster(Animator animator)
+    {
+        int id = animator.GetInstanceID();
+        if (monsters.ContainsKey(id) || !animator.gameObject.activeInHierarchy ||
+            monsterRetry.GetValueOrDefault(id) > Now || Mathf.Abs(animator.transform.lossyScale.y) <= 0) return;
+        var parent = animator.transform.parent;
+        if (!parent) return;
+        Behaviour owner = null;
+        MonsterKind? kind;
+        if (animator.name == "Baby Doll")
+        {
+            owner = animator.GetComponentInParent<BabyDoll>();
+            if (!owner) return;
+            kind = MonsterKind.BabyDoll;
+        }
+        else if (parent.name == "RakeMoveHandler") kind = MonsterKind.ForestRake;
+        else
+        {
+            owner = animator.GetComponentInParent<CustomerKillingEntity>();
+            if (!owner) return;
+            kind = MonsterView.RakeKind(owner);
+        }
+        if (kind == null || !assets.TryGetValue(DisplayedMonsters.For(kind.Value), out var model)) return;
+        if (owner && !owner.isActiveAndEnabled) return;
+        var body = animator.transform.Find(kind == MonsterKind.BabyDoll ? "mesh_002" : "Body");
+        if (!body || !body.gameObject.activeInHierarchy) return;
+        var skin = body.GetComponent<SkinnedMeshRenderer>();
+        if (!skin || !skin.enabled || skin.forceRenderingOff || !skin.sharedMesh) return;
+        var hit = owner ? (kind == MonsterKind.BabyDoll ? owner.Cast<BabyDoll>().hittable : owner.GetComponent<Hittable>()) : null;
+        if (hit && hit.die) return;
+        try
+        {
+            monsters.Add(id, new MonsterView(animator, owner, kind.Value, model, skin, hit));
+            monsterRetry.Remove(id);
+        }
+        catch
+        {
+            monsterRetry[id] = Now + 5;
+            throw;
         }
     }
 
@@ -612,6 +690,19 @@ internal sealed class Session : IDisposable
         }
         foreach (int id in stale) RemovePet(id);
         stale.Clear();
+        foreach (var (id, view) in monsters)
+        {
+            try
+            {
+                if (!view.Animate(Prefs)) RemoveMonster(id);
+            }
+            catch (Exception error)
+            {
+                RemoveMonster(id);
+                monsterRetry[id] = Now + 5;
+                Report("Monster animation", error);
+            }
+        }
         if (bodies.Count > 0)
         {
             foreach (var (id, body) in bodies)
@@ -655,6 +746,8 @@ internal sealed class Session : IDisposable
 
     private void ClearViews()
     {
+        foreach (var id in monsters.Keys.ToArray()) RemoveMonster(id);
+        monsterRetry.Clear();
         spills.Clear();
         creatureError = null;
         foreach (uint id in bodies.Keys.ToArray()) RemoveBody(id);

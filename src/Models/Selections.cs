@@ -9,6 +9,9 @@ public sealed class Selections
 {
     public string Mine { get; set; } = "";
     public string Pet { get; set; } = "";
+    public string ForestRake { get; set; } = "";
+    public string BabyDoll { get; set; } = "";
+    public string Mutant { get; set; } = "";
     public string Rat { get; set; } = "";
     public string RatDeath { get; set; } = Creature.FollowLiving;
     public string Cockroach { get; set; } = "";
@@ -50,6 +53,7 @@ public sealed class Selections
         static bool Choice(string value) => value == "" || ModelChecks.IsModelId(value);
         if ((RatDeath != Creature.FollowLiving && !Choice(RatDeath)) ||
             (RoachDeath != Creature.FollowLiving && !Choice(RoachDeath)) ||
+            !Choice(ForestRake) || !Choice(BabyDoll) || !Choice(Mutant) ||
             !Choice(Rat) || !Choice(Cockroach) || !Choice(Mine) || !Choice(Pet) || !Choice(Default) ||
             Players == null ||
             Players.Any(p => p.Key == 0 || !Choice(p.Value)) || !Choice(DefaultPet) || PetOverrides == null ||

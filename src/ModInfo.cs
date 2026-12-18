@@ -8,6 +8,7 @@ internal static partial class ModInfo
     public const string PreferencesFile = Id + ".json";
     public const string LobbyKey = Id + ".model";
     public const string PetKey = Id + ".pet";
+    public const string MonsterKey = Id + ".monsters";
     public const string CreatureKey = Id + ".creatures";
     public const string RemainsKey = Id + ".ratremains";
     public const string RoachDeathKey = Id + ".roachdeath";

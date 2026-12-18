@@ -78,6 +78,35 @@ internal readonly record struct CreatureChoices(string Rat, string Cockroach)
     public string For(CreatureForm form) => form == CreatureForm.Cockroach ? Cockroach : Rat;
 }
 
+internal enum MonsterKind { Mutant, ForestRake, BabyDoll }
+
+internal readonly record struct MonsterChoices(string Mutant, string ForestRake, string BabyDoll)
+{
+    public string For(MonsterKind kind) => kind switch
+    {
+        MonsterKind.Mutant => Mutant,
+        MonsterKind.ForestRake => ForestRake,
+        MonsterKind.BabyDoll => BabyDoll,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
+    };
+
+    public static MonsterChoices Local(Selections prefs) => new(prefs.Mutant, prefs.ForestRake, prefs.BabyDoll);
+
+    public string Encode(Func<string, bool> available)
+    {
+        string Field(string id) => id == "" ? Identity.Original : available(id) ? id : "";
+        return $"{Field(Mutant)}:{Field(ForestRake)}:{Field(BabyDoll)}";
+    }
+
+    public static MonsterChoices Decode(string data)
+    {
+        if (string.IsNullOrEmpty(data) || data.Length > 3 * 96 + 2) return default;
+        var fields = data.Split(':');
+        static string Field(string id) => id == Identity.Original ? "" : ModelChecks.IsModelId(id) ? id : null;
+        return fields.Length == 3 ? new(Field(fields[0]), Field(fields[1]), Field(fields[2])) : default;
+    }
+}
+
 public interface IRoom
 {
     ulong Lobby { get; }
@@ -102,6 +131,18 @@ public sealed class Sync
         if (!FollowingHost) return personal;
         string Resolve(string host, string mine) => host == "" || (host != null && available(host)) ? host : mine;
         return new(Resolve(HostCreatures.Rat, personal.Rat), Resolve(HostCreatures.Cockroach, personal.Cockroach));
+    }
+
+    internal MonsterChoices HostMonsters { get; private set; }
+    internal MonsterChoices Monsters(Selections prefs, Func<string, bool> available)
+    {
+        string Resolve(string host, string mine)
+        {
+            if (FollowingHost && (host == "" || host != null && available(host))) return host;
+            return ModelChecks.IsModelId(mine) && available(mine) ? mine : "";
+        }
+        return new(Resolve(HostMonsters.Mutant, prefs.Mutant), Resolve(HostMonsters.ForestRake, prefs.ForestRake),
+            Resolve(HostMonsters.BabyDoll, prefs.BabyDoll));
     }
 
     internal string HostDeath { get; private set; }
@@ -213,6 +254,7 @@ public sealed class Sync
         lobby = local = 0;
         Guest = IgnoreHost = false;
         HostCreatures = default;
+        HostMonsters = default;
         HostRoachDeath = null;
         HostDeath = null;
         HostRemains.Clear();
@@ -286,6 +328,11 @@ public sealed class Sync
             : default;
         Publish(room, ModInfo.CreatureKey, !Guest && prefs.Share
             ? CreatureChoices.Encode(prefs, available) : Identity.Original, now);
+
+        HostMonsters = Guest && host != 0 && room.Members.Contains(host)
+            ? MonsterChoices.Decode(room.Read(host, ModInfo.MonsterKey)) : default;
+        Publish(room, ModInfo.MonsterKey, !Guest && prefs.Share
+            ? MonsterChoices.Local(prefs).Encode(available) : Identity.Original, now);
 
         SyncRemains(room, host, prefs, available, now, remains);
         string death = Guest && host != 0 && room.Members.Contains(host)

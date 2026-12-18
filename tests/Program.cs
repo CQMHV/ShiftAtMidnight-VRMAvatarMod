@@ -428,17 +428,25 @@ try
         Require(sizes.Count == 0, "reject invalid corpse heights");
         var owner = new FakeRoom();
         owner.Values[2] = "";
-        var guest = new FakeRoom { Self = 2, Values = owner.Values, Remains = owner.Remains, Prints = owner.Prints };
+        var guest = new FakeRoom { Self = 2, Values = owner.Values, Remains = owner.Remains, Prints = owner.Prints, Monsters = owner.Monsters };
         var source = new Sync();
         var viewer = new Sync();
         var hostPrefs = new Selections();
-        var personal = new Selections { RatDeath = "local.guest", RoachDeath = "local.guest" };
+        var personal = new Selections { ForestRake = "local.guest", Mutant = "local.guest", RatDeath = "local.guest", RoachDeath = "local.guest" };
         void CheckDrop(int now, string field, string expected)
         {
+            hostPrefs.ForestRake = "studio.day";
+            hostPrefs.BabyDoll = "studio.night";
+            hostPrefs.Mutant = field == Creature.FollowLiving ? "" : field;
             hostPrefs.RatDeath = field;
             hostPrefs.RoachDeath = field;
             source.Tick(owner, hostPrefs, aFiles.Contains, now, remains: new RatRemains[] { new(25, .42f), new(0, .3f), new(25, .42f), new(30, .231f) });
             viewer.Tick(guest, personal, bFiles.Contains, now);
+            var observed = viewer.Monsters(personal, bFiles.Contains);
+            Require(observed.ForestRake == "local.guest" && observed.BabyDoll == (viewer.IgnoreHost ? "" : "studio.night"),
+                "independent monster choices and local fallback");
+            Require(observed.Mutant == (expected == Creature.FollowLiving ? "" : expected),
+                "mutant host selection: " + field);
             Require(viewer.DeathChoice(personal, bFiles.Contains, true) == expected, "host roach print: " + field);
             Require(viewer.HostRemains.Count == 2 && viewer.HostRemains[25] == .42f && viewer.HostRemains[30] == .231f &&
                 viewer.DeathChoice(personal, bFiles.Contains) == expected, "host rat remains: " + field);
@@ -455,6 +463,10 @@ try
         hostPrefs.Share = false;
         source.Tick(owner, hostPrefs, aFiles.Contains, 6, remains: new RatRemains[] { new(10, .42f) });
         viewer.Tick(guest, personal, bFiles.Contains, 6);
+        Require(MonsterChoices.Decode("-:bad id:studio.night") == new MonsterChoices("", null, "studio.night") &&
+            MonsterChoices.Decode("-:-") == default, "invalid monster fields");
+        Require(viewer.HostMonsters == default && viewer.Monsters(personal, bFiles.Contains).Mutant == "local.guest",
+            "private mutant choice");
         Require(viewer.HostRoachDeath == null, "private roach choice");
         Require(viewer.HostDeath == null && !viewer.HostRemains.Any(), "private settings and drops");
         viewer.Leave();
@@ -888,10 +900,12 @@ internal sealed class FakeRoom : IRoom
     public IReadOnlyList<ulong> Members => Values.Keys.ToArray();
     public Dictionary<ulong, string> Pets { get; init; } = new();
     public Dictionary<ulong, string> Creatures { get; init; } = new();
+    public Dictionary<ulong, string> Monsters { get; init; } = new();
     public Dictionary<ulong, string> Prints { get; init; } = new();
     public Dictionary<ulong, string> Remains { get; init; } = new();
     public string Read(ulong member, string key) => key switch
     {
+        ModInfo.MonsterKey => Monsters.GetValueOrDefault(member),
         ModInfo.RoachDeathKey => Prints.GetValueOrDefault(member),
         ModInfo.RemainsKey => Remains.GetValueOrDefault(member),
         ModInfo.CreatureKey => Creatures.GetValueOrDefault(member),
@@ -900,7 +914,8 @@ internal sealed class FakeRoom : IRoom
     };
     public void Write(string key, string value)
     {
-        if (key == ModInfo.RoachDeathKey) Prints[Self] = value;
+        if (key == ModInfo.MonsterKey) Monsters[Self] = value;
+        else if (key == ModInfo.RoachDeathKey) Prints[Self] = value;
         else if (key == ModInfo.RemainsKey) Remains[Self] = value;
         else if (key == ModInfo.CreatureKey) Creatures[Self] = value;
         else if (key == ModInfo.PetKey) Pets[Self] = value;
