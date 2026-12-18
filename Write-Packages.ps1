@@ -52,7 +52,7 @@ if (!$Version.Contains('-')) {
         name = 'VRMAvatarMod'
         version_number = $Version
         website_url = 'https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod'
-        description = 'Use VRM 1.0 models for players, pets, rats and cockroaches. Includes multiplayer ID sharing, third-person views, blinking, voice lip sync and SpringBone motion.'
+        description = 'Use VRM 1.0 models for players, pets, pests and monsters. Includes multiplayer ID sharing, third-person views, blinking, lip sync and SpringBone motion.'
         dependencies = @('BepInEx-BepInExPack_IL2CPP-6.0.788', 'Ice_Box_Studio_SAM-ShiftAtMidnightLocalizationAPI-1.0.0')
     } | ConvertTo-Json
     $packages.Thunderstore = Write-ModArchive (Join-Path $OutputDirectory "CQMHV-VRMAvatarMod-$Version.zip") ($install + [ordered]@{

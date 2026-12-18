@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-18
+
+### Added
+
+- Choose separate VRMs for Forest Rakes, Shrieking Dolls and Mutants under **F8 → Monsters**. Models follow the original monster animations.
+- Guests follow the host by default. Missing models use your local choice, then the game original. **Ignore host** lasts until you leave the lobby.
+- With CombatMod, pets pounce when attacking and use player animations when downed and rescued. Ground alignment keeps downed pets visible.
+
+CombatMod is optional. Install CombatMod 1.2.0 or later to give Mutants a different appearance from Forest Rakes.
+
 ## [1.3.0] - 2026-12-17
 
 ### Added
@@ -103,7 +113,8 @@ This release has not been tested in game. See the [installation guide](https://g
 - Share model IDs through the Steam lobby. Teammates with the mod use their own local copies of matching avatars. Sharing is enabled by default and can be turned off. Model files stay on your device.
 - Set a global fallback avatar and override it for individual teammates whose models are missing locally. Preferences are saved on your device.
 
-[Unreleased]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.3.0...main
+[Unreleased]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.4.0...main
+[1.4.0]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/CQMHV/ShiftAtMidnight-VRMAvatarMod/compare/v1.0.1...v1.1.0

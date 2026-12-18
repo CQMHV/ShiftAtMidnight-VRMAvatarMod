@@ -22,11 +22,13 @@ Open **F8 → Me → Pet model** to choose your pet's VRM. Select a teammate or 
 
 Pets use the game's assigned player when available. Otherwise the mod checks for a unique match with your saved pet name locally. Unresolved pets use the pet default, then the original.
 
-Open **F8 → Rats & cockroaches** to choose a VRM for each species. Carried and thrown rats use the same selection. Lightweight models are recommended for large groups.
+Open **F8 → Pests** to choose a VRM for each species. Carried and thrown rats use the same selection. Lightweight models are recommended for large groups.
+
+Choose separate models for Forest Rakes, Shrieking Dolls and Mutants under **F8 → Monsters**. CombatMod is optional. It enables pet pounces, downed poses and rescue animations. Use CombatMod 1.2.0 or later for separate Mutant models.
 
 Under **Rat death** and **Roach death**, keep the living model (default), select another VRM or choose the game original. Rats lie on their side. Cockroaches leave a flattened front or back print that you can mop up. The host shares these choices and the network IDs and sizes of confirmed rat drops.
 
-Guests follow the Steam lobby host by default. Turn on **Ignore host** to use your personal choices for both species. The switch resets when you leave, even if you rejoin the same lobby. Following the host preserves your personal choices. Each species uses your selection if the host does not share a model or you lack the file, then the game original if your selection is unavailable. An explicit original from the host takes priority.
+Guests follow the Steam lobby host by default. Turn on **Ignore host** to use your personal choices for pests and monsters. The switch resets when you leave, even if you rejoin the same lobby. Following the host preserves your personal choices. Each species uses your selection if the host does not share a model or you lack the file, then the game original if your selection is unavailable. An explicit original from the host takes priority.
 
 Close the menu during a shift and press **F5** to cycle through rear, front and first-person views. Scroll to zoom or hold **Alt** and move the mouse to orbit. Open **F8 → Camera & face** to adjust the camera position and enable **Remember view** across sessions.
 

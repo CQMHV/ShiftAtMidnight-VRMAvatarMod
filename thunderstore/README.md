@@ -16,7 +16,9 @@ The menu follows the game language. Keep `VRMAvatarMod.Localization.json` beside
 
 Choose your pet under **F8 → Me → Pet model**. Select a teammate or the default fallback and use the two tabs to set separate player and pet fallbacks. Unidentified pets use the pet default, then the game original.
 
-In **F8 → Rats & cockroaches**, guests follow the host's shared model IDs by default. Turn on **Ignore host** to use your choices for both species until you leave the lobby. Each species uses your selection if the host does not share a model or you lack the file, then the game original if your selection is unavailable. An explicit original from the host takes priority.
+In **F8 → Pests**, guests follow the host's shared model IDs by default. Turn on **Ignore host** to use your choices for pests and monsters until you leave the lobby. Each species uses your selection if the host does not share a model or you lack the file, then the game original if your selection is unavailable. An explicit original from the host takes priority.
+
+Choose separate models for Forest Rakes, Shrieking Dolls and Mutants under **F8 → Monsters**. CombatMod is optional. It enables pet pounces, downed poses and rescue animations. Use CombatMod 1.2.0 or later for separate Mutant models.
 
 Under **Rat death** and **Roach death**, keep the living model (default), select another VRM or choose the game original. Rats lie on their side. Cockroaches leave a flattened front or back print that you can mop up. The host shares these choices and the network IDs and sizes of confirmed rat drops.
 
